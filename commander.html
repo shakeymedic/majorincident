@@ -89,7 +89,7 @@
     .fields { display:grid; grid-template-columns:1fr; gap:12px; }
     @media (min-width:520px) { .fields { grid-template-columns:3fr 2fr; } }
     label { display:block; font-weight:700; margin:0 0 0.3rem; font-size:0.9rem; }
-    input[type=text], input[type=password] { font-size:1.35rem; padding:0.7rem 0.8rem; border:2px solid #b9c3cb; border-radius:10px; width:100%; font-family:var(--mono); letter-spacing:0.18em; text-transform:uppercase; background:#fff; color:var(--text); }
+    input[type=text], input[type=password], input[type=search] { font-size:1.35rem; padding:0.7rem 0.8rem; border:2px solid #b9c3cb; border-radius:10px; width:100%; font-family:var(--mono); letter-spacing:0.18em; text-transform:uppercase; background:#fff; color:var(--text); }
     input[type=password] { letter-spacing:0.3em; }
     input:focus { outline:3px solid rgba(0,94,184,0.35); border-color:var(--nhs-blue); }
     .signin-foot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:1rem; }
@@ -100,10 +100,12 @@
     /* ---------- Counts ---------- */
     .count-wrap { padding:0.75rem 0.9rem; }
     .counts { display:grid; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)); gap:10px; }
+    @media (min-width:760px) { .counts { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); } }
+    .count.total { background:var(--card) !important; color:var(--text) !important; border:3px solid var(--nhs-dark-blue); }
     .count { border-radius:12px; padding:0.65rem 0.6rem 0.6rem; text-align:center; color:#fff; position:relative; overflow:hidden; box-shadow:inset 0 -3px 0 rgba(0,0,0,0.12); }
     .count .n { font-size:2.4rem; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-0.02em; }
     .count .l { font-size:0.78rem; font-weight:800; margin-top:5px; letter-spacing:0.08em; text-transform:uppercase; }
-    .count .s { font-size:0.74rem; opacity:0.85; margin-top:2px; font-variant-numeric:tabular-nums; }
+    .count .s { font-size:0.875rem; margin-top:2px; font-variant-numeric:tabular-nums; }
     #counts-note { margin:0.6rem 0 0; }
     .sitrep-row { margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     #sitrep-text { font-size:0.85rem; }
@@ -116,8 +118,9 @@
     .activity .act-bar { fill:var(--nhs-blue, #005EB8); }
     .activity .act-bar.p1 { fill:#DA291C; }
     .activity .act-cap { flex-basis:100%; font-size:0.78rem; margin-top:-6px; }
-    body.wall .activity svg { height:90px; }
-    .count .t { font-size:0.7rem; opacity:0.75; font-variant-numeric:tabular-nums; }
+    body.wall .activity svg, body.wall .activity .act-cap { display:none; }
+    body.wall .activity { margin-top:0.4vw; gap:2vw; } body.wall .activity .act-fig { flex-direction:row; align-items:baseline; gap:0.5vw; }
+    .count .t { font-size:0.875rem; font-variant-numeric:tabular-nums; }
     /* Field / CCS / evacuated strip */
     .stages { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin-top:10px; }
     @media (max-width:1000px) { .stages { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
@@ -252,13 +255,30 @@
     #table-card { overflow-x:auto; }
     table { width:100%; border-collapse:separate; border-spacing:0; font-size:0.9rem; }
     th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { background:var(--soft); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); position:sticky; top:0; z-index:1; }
+    th { background:var(--soft); font-size:0.82rem; color:var(--muted); position:sticky; top:0; z-index:1; }
     th:first-child { border-radius:8px 0 0 0; } th:last-child { border-radius:0 8px 0 0; }
     tbody tr:hover td { background:#f8fafc; }
     tr.evac td { opacity:0.55; }
+    tr.voided td { opacity:0.6; } tr.voided .id, tr.voided .cat-chip { text-decoration:line-through; }
     tr.overdue td:first-child { box-shadow:inset 4px 0 0 var(--nhs-red); }
     tr.fresh td { background:#eef6ff; }
     td .id { font-weight:800; font-family:var(--mono); letter-spacing:0.02em; white-space:nowrap; }
+    #tbl th:nth-child(3) { width:34%; }
+    /* Where five columns do not fit, each casualty is a compact block: ID and category, then place and next check. */
+    #table-card { container-type:inline-size; }
+    @container (max-width: 760px) {
+        #tbl, #tbl tbody { display:block; } #tbl thead { display:none; }
+        #tbl tbody tr { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:2px 12px; padding:7px 10px; border-bottom:1px solid var(--line); }
+        #tbl tbody tr.overdue { box-shadow:inset 4px 0 0 var(--nhs-red); }
+        #tbl td { border:0; padding:0; min-width:0; overflow-wrap:anywhere; } #tbl tr.overdue td:first-child { box-shadow:none; }
+        #tbl td:nth-child(2) { display:flex; gap:6px; justify-content:flex-end; align-items:flex-start; } #tbl td:nth-child(2) div { margin-top:0 !important; }
+        #tbl td:nth-child(3) div { display:inline; margin-left:5px; } #tbl td:nth-child(1) div.muted { display:inline-block; margin-left:8px; } #stage-seg { flex-wrap:wrap; } #tbl td:nth-child(5) { text-align:right; }
+        #tbl td:nth-child(4) { grid-column:1 / -1; grid-row:3; font-size:0.85rem; } #tbl td:nth-child(4) .muted { display:none; }
+        #tbl td[colspan] { grid-column:1 / -1; text-align:left; }
+    }
+    #tbl .grid-ref { white-space:nowrap; }
+    #tbl-find { font-family:var(--font); font-size:1rem; letter-spacing:0; text-transform:none; padding:0.5rem 0.8rem; min-height:44px; flex:1 1 220px; width:auto; }
+    #tbl-find::-webkit-search-cancel-button { cursor:pointer; }
     .tbl-wrap { max-height:70vh; overflow:auto; border-radius:8px; }
     .flag { color:var(--nhs-red); font-weight:800; }
 
@@ -283,7 +303,9 @@
     @media print { #people-modal { display:none !important; } }
     .phone.stale { border-color:var(--nhs-red); background:#ffe3e0; }
     .phone.stale .dot { background:var(--nhs-red); box-shadow:0 0 0 3px rgba(218,41,28,0.18); }
-    .phone.stale .ph-meta b { color:var(--nhs-red); }
+    .phone.stale .ph-meta b:not(.ph-jobname) { color:var(--nhs-red); }
+    #phones-wall { display:none; }
+    #view-note { font-weight:700; }
 
     /* ---------- Sectors ---------- */
     .sector-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
@@ -396,6 +418,14 @@
         .sos-row .sos-btns { grid-column:1 / -1; justify-content:flex-start; }
     }
 
+    /* A tablet or phone in the command post is used with fingers. */
+    @media (pointer:coarse) {
+        body:not(.wall) .btn.small, body:not(.wall) .seg button, body:not(.wall) .phone .ph-job, body:not(.wall) .mark-tools select, body:not(.wall) .mark-tools input, body:not(.wall) .hb input { min-height:48px; }
+        body:not(.wall) .hdr-btns { gap:8px; flex-wrap:wrap; }
+        body:not(.wall) .dec .groups label { min-height:48px; } body:not(.wall) .dec .groups input { width:24px; height:24px; }
+        body:not(.wall) .alert .x, body:not(.wall) .mark-chip button { min-width:48px; min-height:48px; }
+    }
+
     /* =====================================================================
        Wall display: a TV or large screen in the command post. One screen, no
        scrolling, dark theme for glare, sized in viewport units so 1080p and 4K
@@ -418,7 +448,7 @@
     body.wall #hdr-incident .inc-name { font-size:1.5vw; font-weight:900; max-width:100%; flex:1 1 100%; letter-spacing:-0.01em; line-height:1.15; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
     body.wall .chip { font-size:0.95vw; padding:0.25vw 0.8vw; border-radius:999px; }
     body.wall .hdr-right { gap:1vw; flex:0 0 auto; flex-wrap:nowrap; }
-    body.wall .hdr-btns { gap:0.4vw; }
+    body.wall .hdr-btns { gap:0.3vw; flex-wrap:wrap; max-width:23vw; }
     body.wall .pill { font-size:0.95vw; padding:0.3vw 0.9vw 0.3vw 0.7vw; }
     body.wall .pill::before { width:0.6vw; height:0.6vw; }
     body.wall .meta { font-size:0.95vw; }
@@ -431,12 +461,12 @@
     body.wall .card h2 { font-size:1.25vw; margin-bottom:0.6vw; color:var(--text); }
     body.wall .card h2 small { font-size:0.95vw; color:var(--muted); }
     body.wall .danger { font-size:1.1vw; padding:0.5vw 0.9vw; margin:0; border-radius:0.5vw; background:#4a1410; color:#ffd9d6; border-left-width:0.4vw; }
-    body.wall #counts-note, body.wall #signin, body.wall footer, body.wall #sectors-card, body.wall #table-card, body.wall .map-btns { display:none !important; }
+    body.wall #view-note, body.wall #counts-note, body.wall #signin, body.wall footer, body.wall #sectors-card, body.wall #table-card, body.wall .map-btns { display:none !important; }
     /* counts: seven tiles across */
     body.wall .count-wrap { padding:0.6vw 0.8vw; }
-    body.wall .counts { grid-template-columns:repeat(7, 1fr); gap:0.6vw; }
+    body.wall .counts { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:0.6vw; }
     body.wall .count { border-radius:0.7vw; padding:0.6vw 0.4vw 0.6vw; box-shadow:inset 0 -0.3vw 0 rgba(0,0,0,0.18); }
-    body.wall .count .n { font-size:5.6vw; letter-spacing:-0.03em; }
+    body.wall .count .n { font-size:4.2vw; letter-spacing:-0.03em; }
     body.wall .count .l { font-size:1.15vw; margin-top:0.3vw; }
     body.wall .count .s { font-size:0.95vw; margin-top:0.15vw; }
     body.wall .count .t { font-size:0.8vw; }
@@ -468,13 +498,23 @@
     body.wall #attention { flex:1; min-height:0; overflow:hidden; position:relative; }
     body.wall #attention::after { content:""; position:absolute; left:0; right:0; bottom:0; height:2.5vw; background:linear-gradient(rgba(19,28,46,0), var(--card)); pointer-events:none; }
     body.wall .att { gap:0.45vw; }
-    body.wall .att-row { font-size:1.12vw; gap:0.7vw; padding:0.55vw 0.9vw 0.55vw 0; border-radius:0.6vw; border-left-width:0.45vw; background:var(--soft); }
+    body.wall .att-row { font-size:1.12vw; gap:0.7vw; padding:0.3vw 0.9vw 0.35vw 0; border-radius:0.6vw; border-left-width:0.45vw; background:var(--soft); }
     body.wall .att-row .cat-chip { margin-left:0.8vw; }
     body.wall .att-row .why span { font-size:0.85em; }
+    /* The reason runs across the whole row on its own line, so six or so casualties fit instead of one. */
+    body.wall .att-row { grid-template-columns:auto auto minmax(0,1fr); row-gap:0.1vw; }
+    body.wall .att-row .age { grid-column:3; grid-row:1; justify-self:end; }
+    body.wall .att-row .why { grid-column:1 / -1; grid-row:2; padding-left:0.8vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    body.wall .att-row .why b { display:inline; margin-right:0.5vw; }
+    body.wall #attention::after { display:none; }
+    body.wall #phones { display:none; }
+    body.wall #phones-wall { display:block; font-size:1.2vw; line-height:1.35; }
+    body.wall #phones-wall b { color:#ff9c94; }
+    body.wall .att-more-btn { display:none; }
     body.wall .cat-chip { font-size:1vw; padding:0.25vw 0.7vw; border-radius:0.4vw; }
     body.wall .all-clear { font-size:1.4vw; padding:1vw; border-radius:0.7vw; background:#0f3a24; color:#8ff0b4; }
     body.wall .all-clear::before { width:2vw; height:2vw; font-size:1.2vw; }
-    body.wall #phones-card { flex:0 0 auto; max-height:34%; overflow:hidden; }
+    body.wall #phones-card { flex:0 0 auto; }
     body.wall .phones { gap:0.5vw; }
     body.wall .phone { font-size:1vw; min-width:0; flex:1 1 calc(50% - 0.5vw); max-width:calc(50% - 0.25vw); padding:0.4vw 0.8vw 0.4vw 0.7vw; border-radius:0.6vw; background:var(--soft); border-color:var(--line); display:flex; align-items:center; gap:0.6vw; white-space:nowrap; overflow:hidden; }
     body.wall .phone b { display:inline; flex:none; }
@@ -552,6 +592,7 @@
 
     <div id="dash" class="hidden">
         <div class="danger hidden" id="conn-warn"></div>
+        <div class="warn hidden" id="view-note">👁 View only. To give jobs or change decisions, sign out and open the incident with the commander PIN. It is on the phone that started the incident, under Add people.</div>
         <div class="danger hidden" id="full-warn" role="alert"></div>
         <div class="sos hidden" id="sos" role="alert" aria-live="assertive"></div>
         <div class="alerts hidden" id="alerts" aria-live="polite"></div>
@@ -594,6 +635,7 @@
                 <div class="card" id="phones-card">
                     <h2>Phones reporting <small id="phones-note"></small></h2>
                     <div class="phones" id="phones"></div>
+                    <div id="phones-wall"></div>
                 </div>
                 <div class="card" id="sectors-card">
                     <h2>Where casualties are <small id="where-note"></small></h2>
@@ -626,9 +668,10 @@
                         </span>
                         <label style="margin:0; font-weight:normal; display:none;"><input type="checkbox" id="show-evac"> Include evacuated</label>
                     </div>
+                    <div class="row" style="margin-bottom:8px;"><input type="search" id="tbl-find" placeholder="Find an ID, card number, place or hospital" aria-label="Find a casualty by ID, card number, place or hospital" autocomplete="off"></div>
                     <div class="tbl-wrap">
                         <table id="tbl">
-                            <thead><tr><th>ID</th><th>Cat</th><th>Where</th><th>Interventions</th><th>Reassess</th><th>Reported by</th></tr></thead>
+                            <thead><tr><th>ID</th><th>Category</th><th>Where</th><th>Interventions</th><th>Next check, reported by</th></tr></thead>
                             <tbody id="rows"></tbody>
                         </table>
                     </div>

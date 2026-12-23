@@ -43,9 +43,13 @@
         if (r.atCcs === false) return 'field';
         return isCcsLabel(r.sector) || isCcsLabel(r.area) ? 'ccs' : 'field';
     }
+    // "Recorded in error": the record and its audit trail stay, but it is not a casualty, so it is left out of every
+    // count, alert, map and hand over.
+    function isVoided(r) { return !!(r && r.voidedAt); }
     function stageCounts(records) {
         const c = { field: 0, ccs: 0, evacuated: 0, hospitals: {} };
         (records || []).forEach(r => {
+            if (isVoided(r)) return;
             const st = patientStage(r); c[st]++;
             if (st === 'evacuated') { const h = String(r.evacDest || '').trim() || 'Destination not recorded'; c.hospitals[h] = (c.hospitals[h] || 0) + 1; }
         });
@@ -182,6 +186,8 @@
             triageHistory: sanitiseTriageHistory(rec.triageHistory),
             fts: sanitiseFieldTimes(rec.fts),
             updatedAt: _num(rec.updatedAt),
+            voidedAt: _num(rec.voidedAt) || undefined,
+            voidedBy: rec.voidedAt ? _str(rec.voidedBy, 80) : undefined,
             _rev: _num(rec._rev) || 0,
         };
         const cur = normaliseLocation(rec.currentLocation || rec.location);
@@ -540,6 +546,9 @@
         }
         if (incoming.lastDeteriorationAt && (!out.lastDeteriorationAt || incoming.lastDeteriorationAt > out.lastDeteriorationAt)) out.lastDeteriorationAt = incoming.lastDeteriorationAt;
         if (incoming.updatedAt && (!out.updatedAt || incoming.updatedAt > out.updatedAt)) out.updatedAt = incoming.updatedAt;
+        // Marked "recorded in error" here, but another phone still has them as a real casualty: never keep a real
+        // casualty hidden, so the record comes back (and the change is reported).
+        if (local.voidedAt && !incoming.voidedAt) { note('voidedAt', 'recorded in error', 'back in the counts: another phone has this casualty'); delete out.voidedAt; delete out.voidedBy; }
         // Local handover state is this device's own business; never overwritten by a sender's state.
 
         if (conflicts.length) {
@@ -561,7 +570,7 @@
             const byUid = list.findIndex(e => e && e.uid === incoming.uid);
             if (byUid > -1) return { index: byUid, how: 'uid' };
         }
-        const byId = list.findIndex(e => e && e.id === incoming.id);
+        const byId = list.findIndex(e => e && e.id === incoming.id && !isVoided(e));   // a record made in error does not own its number
         if (byId === -1) return { index: -1, how: 'none' };
         const local = list[byId];
         if (incoming.uid && local.uid && incoming.uid !== local.uid) return { index: -1, how: 'collision', collidesWith: byId };
@@ -740,7 +749,7 @@
         'id','time','timestamp','tool','category','action','reason','triager','location','initialLocation','currentLocation','locationHistory','locationConfidence','sector','landmark','floor','area',
         'demos','allergies','notes','highRisk','interventions','evacuated','evacDest','evacVehicle',
         'injuries','lastReassessed','reassessOutcome','lastDeteriorationAt','handoverState','handoverAt','handoverTo','_rev',
-        'uid','createdAt','createdBy','deviceId','updatedAt','fts','triageHistory','hospitalId','tod','importConflicts','incidentCode','atCcs','ccsAt','evacAt','cardNo'
+        'uid','createdAt','createdBy','deviceId','updatedAt','fts','triageHistory','hospitalId','tod','importConflicts','incidentCode','atCcs','ccsAt','evacAt','cardNo','voidedAt','voidedBy'
     ];
 
     function jsonClone(value) {
@@ -2249,7 +2258,7 @@
     function firstMittAt(r) { const h = (r.triageHistory || []).filter(t => t && t.tool === 'MITT' && t.ts).map(t => t.ts); if (h.length) return Math.min.apply(null, h); return r.tool === 'MITT' ? (r.createdAt || r.timestamp || null) : null; }
     function debriefTimings(records, opts) {
         opts = opts || {};
-        const recs = (records || []).filter(r => r && r.category);
+        const recs = (records || []).filter(r => r && r.category && !isVoided(r));
         const created = recs.map(r => r.createdAt || r.timestamp).filter(Boolean);
         const out = { count: recs.length, rows: [], start: null };
         if (!recs.length) return out;
@@ -2392,7 +2401,7 @@
         CATEGORIES, CATEGORY_INFO, PATIENT_QR_MAX_CHARS, PATIENT_QR_LOCATION_HISTORY_MAX, AUDIT_GENESIS,
         isValidCategory, categoryShort, categoryLabel, toAsciiJSON, makeUid, makeDeviceCode, nextAutoId,
         sanitisePatientRecord, sanitiseInterventions, mergePatientRecordsDetailed, matchIncomingRecord, collisionSafeId,
-        STAGE_INFO, patientStage, stageCounts, isCcsLabel, DEFAULT_HOSPITALS,
+        STAGE_INFO, patientStage, stageCounts, isVoided, isCcsLabel, DEFAULT_HOSPITALS,
         resolveCategoryMerge, mergeNotesText, buildTransferAckPayload, verifyAckIntegrity,
         reassembleChunkBody, reassembleAllPatientChunksAsync, buildAllPatientsTransferAsync,
         encodeTransportText, decodeTransportText, isCompressedTransport, compressionSupported, bytesToBase64, base64ToBytes,

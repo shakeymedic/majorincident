@@ -21,75 +21,80 @@
     .note { font-size: 0.8rem; color: #444; margin-top: 10px; }
     .print { display: inline-block; margin: 0 0 12px 0; padding: 10px 16px; font-size: 1rem; font-weight: bold; color: #fff; background: #005EB8; border: none; border-radius: 8px; min-height: 44px; }
     @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .cats { grid-template-columns: 1fr 1fr; } }
-    @media print { body { padding: 0; font-size: 9pt; line-height: 1.25; } .print { display: none; } .grid { gap: 6px 10px; } section { padding: 5px 8px; } li { margin: 1px 0; } h1 { font-size: 1.3rem; } .sub { margin-bottom: 6px; } }
+    a.print { text-decoration: none; }
+    .print-row { margin: 0; }
+    section h2:not(:first-child) { margin-top: 6px; }
+    @media print { body { padding: 0; font-size: 8.6pt; line-height: 1.22; } .note { font-size: 7.6pt; } .print-row { display: none; } p { margin: 2px 0; } .grid { gap: 6px 10px; } section { padding: 5px 8px; } li { margin: 1px 0; } h1 { font-size: 1.3rem; } .sub { margin-bottom: 6px; } }
 </style>
 </head>
 <body>
 <h1>Major Incident Triage: quick reference</h1>
-<p class="sub">majorincident.netlify.app • works without signal once installed • print this for the kit bag</p>
+<p class="sub">majorincident.netlify.app • works without signal once it says ✓ Ready offline • print this for the kit bag</p>
 <p class="sub"><strong>Training and exercise use only. Not for use with real patients.</strong></p>
-<button class="print" onclick="window.print()">🖨 Print this card</button>
+<p class="print-row"><a class="print" href="index.html">← Back to the app</a> <button class="print" onclick="window.print()">🖨 Print this card</button></p>
 <div class="grid">
     <section>
-        <h2>Before an incident</h2>
+        <h2>Before you need it</h2>
         <ol>
-            <li>Open the app once with signal. Wait for <b>✓ Ready offline</b> in the blue bar.</li>
-            <li><b>iPhone:</b> Safari → Share → <b>Add to Home Screen</b>. <b>Android:</b> tap <b>Install</b> (or Chrome menu → Install app). Always open it from the home-screen icon.</li>
-            <li>iPhone: set Auto-Lock to <b>Never</b> while on scene.</li>
-            <li>Practise in <b>Training mode</b> (⚙ → Training mode). Orange banner = practice only; real records are untouched.</li>
+            <li>Open the app once with signal. Wait for <b>✓ Ready offline</b> in the blue bar. Tap it if it says anything else.</li>
+            <li>Install it. <b>iPhone:</b> Safari → Share → <b>Add to Home Screen</b>. <b>Android:</b> tap <b>Install</b>.</li>
+            <li>Practise: <b>Try a demo</b> on the start screen, or ⚙ → <b>Training mode</b> (orange banner = practice only).</li>
         </ol>
     </section>
     <section>
-        <h2>Start</h2>
+        <h2>Start, and join an incident</h2>
         <ol>
-            <li>Type your <b>name / call sign</b>.</li>
-            <li>Tap your <b>role</b> (healthcare professional, or non-clinical).</li>
-            <li>Optional: under <b>Options</b>, type the <b>incident code</b> — the same on every phone.</li>
+            <li>Tap <b>Medical</b> or <b>Not medical</b>. A name or call sign is optional. Tap <b>Continue</b>.</li>
+            <li>If there is a commander: <b>Join an incident</b> → scan their code, or type the <b>join code</b> and <b>PIN</b> → pick your job → <b>Join</b>. What you record then goes to them by itself when there is signal.</li>
         </ol>
     </section>
     <section>
-        <h2>Triage a patient</h2>
+        <h2>Triage a casualty</h2>
         <ol>
-            <li>Tap <b>START TRIAGE</b>. Answer <b>YES</b> / <b>NO</b>.</li>
-            <li>Not sure? Follow the yellow hint — it gives the safer answer.</li>
-            <li>Read the category and attach the matching label.</li>
-            <li>Tapped the wrong button? <b>↩ Change last answer</b>.</li>
-            <li><b>Next Patient →</b> for the next casualty.</li>
-        </ol>
-        <p><b>Paper tag or wristband?</b> Start → Options → Patient ID mode → <b>Scan tag</b>: the camera reads its barcode or QR as the patient ID. No barcode? Tap <b>Read the printed number</b> in the scanner and confirm what it read. 📷 Receive patient with a tag the phone already has opens that patient.</p>
-        <p><b>Start again:</b> ⚙ Settings (or home → More) → <b>🔄 Reset this phone</b> → <b>🧹 Clear the patients</b> (a real-use phone with records asks you to type CLEAR).</p>
-    </section>
-    <section>
-        <h2>Hand over one patient (two phones)</h2>
-        <ol>
-            <li><b>Sender:</b> open the patient → <b>📱 QR Handover</b>.</li>
-            <li><b>Receiver:</b> <b>📷 Receive patient</b> → scan → check → <b>Accept</b>.</li>
-            <li>Receiver's phone shows a <b>confirmation code</b>.</li>
-            <li><b>Sender:</b> <b>📷 Scan their confirmation code</b>. Done — both phones record it.</li>
+            <li>Tap <b>START TRIAGE</b>. Answer <b>YES</b> or <b>NO</b>. Not sure? Follow the yellow hint.</li>
+            <li>Do what the result says and put the matching tag on the casualty. The app does not replace the tag.</li>
+            <li>Wrong button? <b>Change the last answer</b>, under the result.</li>
+            <li><b>Next casualty →</b> goes straight to the next one.</li>
         </ol>
     </section>
     <section>
-        <h2>Send many patients</h2>
-        <ol>
-            <li><b>More → Send patients to another device</b> → choose all / sector / on scene.</li>
-            <li><b>Show QR codes</b>. Receiver: <b>📷 Receive patient</b> and keep the camera on the codes (any order).</li>
-            <li>No luck scanning? <b>Export transfer file</b> and send it by AirDrop / Nearby Share; receiver uses <b>Import transfer file</b>.</li>
-        </ol>
-    </section>
-    <section>
-        <h2>Records for debrief and inquiry</h2>
+        <h2>Check them again</h2>
         <ul>
-            <li><b>📋 Patient log</b> → Casualty Register (CSV), Audit Trail (CSV), Full Incident Archive (JSON).</li>
-            <li><b>Verify audit trail</b> shows a head hash — photograph it.</li>
-            <li><b>Close / Reset incident</b> needs a saved archive first.</li>
+            <li>The home screen says when checks are due. Tap it, or open the casualty from the <b>Casualty log</b>.</li>
+            <li>Tap <b>Reassess</b> and choose <b>Improved</b>, <b>Unchanged</b> or <b>Worsened</b>. Worsened starts the questions again.</li>
+        </ul>
+        <h2>Call for help</h2>
+        <ul><li>Hold <b>🆘</b> in the top bar for 2 seconds. It shows once you have joined an incident, and tells the commander when there is signal. It does not call 999.</li></ul>
+    </section>
+    <section>
+        <h2>Hand over one casualty (two phones)</h2>
+        <ol>
+            <li><b>You:</b> open the casualty → <b>📱 Hand over this casualty</b>.</li>
+            <li><b>They:</b> <b>📷 Receive</b> → scan → check → <b>Accept</b>. Their phone shows a <b>confirmation code</b>.</li>
+            <li><b>You:</b> close your code → <b>📷 Scan their confirmation code</b>. Done.</li>
+        </ol>
+    </section>
+    <section>
+        <h2>Hand over many casualties</h2>
+        <ol>
+            <li>Home → <b>⇄ Hand over</b> → choose which → <b>Show the QR</b>.</li>
+            <li><b>They:</b> <b>📷 Receive</b>, camera on the codes until every part is in (any order), then <b>Accept</b>. Scan their confirmation code.</li>
+            <li>No camera? Send a <b>transfer file</b>. They use home → More → <b>Import a transfer file</b>.</li>
+        </ol>
+    </section>
+    <section>
+        <h2>At the end</h2>
+        <ul>
+            <li><b>Casualty log → Records &amp; exports</b>: save the <b>full incident archive</b> first.</li>
+            <li>Then home → More → <b>🔄 Reset this phone</b> → <b>Clear the casualties</b>. Resetting does not save anything.</li>
         </ul>
     </section>
-    <section class="wide">
+    <section>
         <h2>If something goes wrong</h2>
         <ul>
-            <li>Red <b>Saving failed</b> banner → tap <b>Export archive now</b>, then keep working.</li>
-            <li>Scanning is slow → screen brightness up, phones 20–30 cm apart, hold still; or use a transfer file.</li>
-            <li>"This is a TRAINING code" / "This is a REAL patient code" → one phone is in training mode. Switch it in ⚙.</li>
+            <li>Red <b>Saving failed</b> banner → export the archive now, then keep working.</li>
+            <li>Scanning is slow → screen brightness up, phones 20 to 30 cm apart, hold still.</li>
+            <li>"TRAINING code" or "REAL patient code" → one phone is in training mode. Switch it in ⚙.</li>
         </ul>
     </section>
     <section>

@@ -164,6 +164,18 @@ The end-to-end suite covers the two-phone handover, the map and location feature
 
 ## Contributing / change log
 
+### v0.29.0 build 2026-12-23-committee-2 — the rest of the committee usability review (23 December 2026)
+
+Five groups of changes, each also in its own draft (#66, #67, #69, #70, #71).
+
+- **Records (#66).** One record can be marked "Recorded in error" and put back. An unfinished hand over of many casualties is shown until it is finished or cleared. "Finish and save the record" saves everything before clearing. A confirmed hand over takes the reassessment timer with it.
+- **Question and result screens (#67).** YES is always on the left. "Next casualty" is pinned to the bottom. The result says which number to write on the tag. Checks that are due show on the question and result screens.
+- **Log and reassessment (#69).** Most urgent first, with "Next due" and "Back to log". The log can be printed. A clinician reassessing Not Breathing chooses P1 or Dead; anyone else chooses still not or now breathing. A less urgent re-triage asks once.
+- **Commander screen (#70).** Find box, columns that fit, who has read a job or decision, cards that stay until read, END typed to end the incident, no P1 Hold tile while it is off.
+- **Wording, night mode and help (#71).** Casualty and phone used throughout, night-mode contrast, category text on map pins, the result announced to screen readers, and a one-page quick reference for the current app.
+
+The TST and MITT questions, their order and their outcomes are unchanged.
+
 ### v0.28.0 build 2026-12-23-committee — first fixes from the committee usability review (23 December 2026)
 
 Five reviewers drove v0.27.0 on phone, tablet and laptop sizes (first-time responder, clinician, commander, ergonomics and visibility, records and hand over). This release holds the fixes for the findings that could put a casualty in the wrong category or lose a record. The rest are listed in the review write-up for a decision.

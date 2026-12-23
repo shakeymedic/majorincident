@@ -16,6 +16,10 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 // real page code and the real request handling without Netlify.
 const { createCore, memoryStore } = require('../netlify/lib/incident-core.js');
 const apiCore = createCore({ store: memoryStore() });
+// One address may start only ten incidents an hour (tested in incident-core.test.js); the whole suite starts more than
+// that, so each start here comes from its own address.
+let startsSeen = 0;
+const clientOf = req => req.method === 'POST' && /^\/api\/incident\/?(\?|$)/.test(req.url) ? `start-${++startsSeen}` : req.socket.remoteAddress;
 function serve() {
     return new Promise(resolve => {
         const srv = http.createServer((req, res) => {
@@ -23,7 +27,7 @@ function serve() {
                 let body = '';
                 req.on('data', c => { body += c; });
                 req.on('end', () => {
-                    apiCore.handle(req.method, req.url.split('?')[0], req.headers, body, req.socket.remoteAddress).then(r => {
+                    apiCore.handle(req.method, req.url.split('?')[0], req.headers, body, clientOf(req)).then(r => {
                         if (process.env.E2E_LOG) console.log(`    [api ${new Date().toISOString().slice(11, 23)}] ${req.method} ${req.url} -> ${r.status}${req.headers['x-incident-seq'] ? ' seq ' + req.headers['x-incident-seq'] : ''} ${body.slice(0, 60)}`);
                         res.writeHead(r.status, r.headers);
                         res.end(r.body === null || r.body === undefined ? '' : JSON.stringify(r.body));
@@ -287,7 +291,7 @@ async function test(name, fn) {
         await page_visible(A, '#handover-flow-modal');
         await scan(B, firstQr);
         await page_visible(B, '#preview-modal');
-        assert.match(await B.textContent('#preview-content'), /New patient/);
+        assert.match(await B.textContent('#preview-content'), /New casualty/);
         await B.evaluate(() => acceptPreview());
         const ack = await qrText(B);
         assert.match(ack, /MIT_ACK/);
@@ -347,7 +351,7 @@ async function test(name, fn) {
         const txt = await B.evaluate(() => MITTLib.toAsciiJSON(MITTLib.buildPatientPayload({ id: incidentLog[0].id, uid: 'someone-else', deviceId: 'ZZZZ', category: 'P3', demos: '80M' }, {}, { sender: 'Other' })));
         await scan(B, txt);
         await page_visible(B, '#preview-modal');
-        assert.match(await B.textContent('#preview-content'), /DIFFERENT patient/);
+        assert.match(await B.textContent('#preview-content'), /DIFFERENT casualty/);
         await B.evaluate(() => acceptPreview());
         const recs = await B.evaluate(() => incidentLog.map(e => [e.id, e.category]));
         assert.strictEqual(recs.length, 2);
@@ -807,7 +811,7 @@ async function test(name, fn) {
             });
             return out;
         });
-        assert.deepStrictEqual(bad, []);
+        assert.strictEqual(bad.join(" | "), "");
         await Q._ctx.close();
     });
     await test('training mode: separate records, orange banner, TRAIN- IDs, labelled exports; real records untouched', async () => {
@@ -901,7 +905,7 @@ async function test(name, fn) {
         assert.deepStrictEqual(rsteps, ['done', 'now', '']);
         await S.evaluate(() => closeQR());
         await page_visible(S, '#handover-flow-modal');
-        assert.match(await S.textContent('#handover-flow-title'), /step 3 of 3/);
+        assert.match(await S.textContent('#handover-flow-title'), /last step/);
         assert.ok(await S.isVisible('text=Scan their confirmation code'));
         await S.evaluate(() => generateMyIdentityQR());
         assert.strictEqual(await S.isVisible('#qr-steps'), false);
@@ -957,7 +961,7 @@ async function test(name, fn) {
         assert.ok(text.startsWith('MITZ1:'), 'sender used compression');
         await scan(I, text);
         await page_visible(I, '#preview-modal');
-        assert.match(await I.textContent('#preview-content'), /New patient/);
+        assert.match(await I.textContent('#preview-content'), /New casualty/);
         await I.evaluate(() => acceptPreview());
         const got = await I.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.match(got.notes, /Zoë, £20/);
@@ -1642,7 +1646,7 @@ async function test(name, fn) {
         assert.match(await W.textContent('#btn-path-medical'), /Paramedic, doctor or nurse/);
         await W.click('#btn-path-medical');
         assert.strictEqual(await W.evaluate(() => document.getElementById('btn-role-paramedic')), null, 'v0.23.0: one Start button for clinicians');
-        assert.match(await W.textContent('#btn-role-clinician'), /Start/);
+        assert.match(await W.textContent('#btn-role-clinician'), /Continue/);
         await W.click('#btn-intro-back');
         await W.click('#btn-path-nonmed');
         await W.fill('#intro-triager', 'PC Whiskey');
@@ -1777,7 +1781,7 @@ async function test(name, fn) {
         // 🏠 half-way through a triage asks first and logs the cancel
         await N.evaluate(() => { initiateTriage('TST'); handleAnswer(false); homeButton(); });
         await N.waitForSelector('#confirm-modal', { state: 'visible', timeout: 5000 });
-        assert.match(await N.textContent('#confirm-title'), /Cancel this assessment/);
+        assert.match(await N.textContent('#confirm-title'), /Stop this triage/);
         await N.click('#confirm-ok');
         assert.ok(await N.evaluate(() => auditLog.some(a => a.action === 'TRIAGE_CANCELLED')));
         await N._ctx.close();
@@ -1963,8 +1967,8 @@ async function test(name, fn) {
         await setup(CE, 'Medic Echo');
         assert.strictEqual(await CE.evaluate((s) => cmdJoin(s.code, s.pin), share), true);
         await CE.waitForFunction(() => CMD.lastSentAt > 0, null, { timeout: 10000 });
-        await CA.evaluate(() => { cmdShowDetails(); cmdEndIncident(); });
-        await answerDialog(CA, true);
+        await CA.evaluate(() => { cmdEndIncident(); });
+        await answerDialog(CA, true, 'end');
         await CA.waitForFunction(() => !cmdActive(), null, { timeout: 8000 });
         assert.ok(await CA.evaluate(() => auditLog.some(a => a.action === 'COMMANDER_ENDED')));
         await CE.evaluate(() => cmdPush(true));
@@ -2319,7 +2323,9 @@ async function test(name, fn) {
         await K.evaluate(() => { clearAndRestart(); });   // reloads the page, so do not await its promise
         await page_visible(K, '#confirm-modal');
         assert.strictEqual(await K.evaluate(() => document.getElementById('confirm-ok').disabled), true, 'OK waits for CLEAR to be typed');
-        await Promise.all([K.waitForNavigation({ timeout: 20000 }), answerDialog(K, true, 'CLEAR')]);
+        await Promise.all([K.waitForEvent('download'), answerDialog(K, true, 'CLEAR')]);   // the record is saved first
+        await K.waitForFunction(() => /Can you see the saved file/.test(document.getElementById('confirm-title').textContent));
+        await Promise.all([K.waitForNavigation({ timeout: 20000 }), K.click('#confirm-ok')]);
         await K.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true, null, { timeout: 15000 });
         assert.deepStrictEqual(await K.evaluate(() => [incidentLog.length, triagerName, wipeHistory.length, auditLog.filter(a => a.action === 'DATA_WIPE').length]), [0, 'Medic K3', 1, 1]);
         // Reset the phone completely: nothing of the app remains in storage.
@@ -2574,7 +2580,7 @@ async function test(name, fn) {
         await R.click('#btn-open-reset');
         await page_visible(R, '#reset-modal');
         assert.strictEqual(await R.isVisible('#modes-modal'), false);
-        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 1 patient/);
+        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 1 casualty/);
         assert.strictEqual(await R.isVisible('#btn-clear-training'), false);
         await R.click('#btn-reset-all');
         await page_visible(R, '#confirm-modal');
@@ -2593,7 +2599,7 @@ async function test(name, fn) {
         await R.waitForFunction(() => typeof TRAINING !== 'undefined' && TRAINING === true && typeof dbReady !== 'undefined' && dbReady === true && incidentLog.length === 24, null, { timeout: 15000 });
         assert.strictEqual(await R.evaluate(() => realRecordCount()), 1);
         await R.evaluate(() => { closeDemoGuide(); openResetMenu(); });
-        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 24 practice patients/);
+        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 24 practice casualties/);
         assert.ok(await R.isVisible('#btn-clear-training'));
         await R.click('#btn-reset-all');
         await page_visible(R, '#confirm-modal');
@@ -2822,6 +2828,120 @@ async function test(name, fn) {
         await S._ctx.close();
     });
     console.log('\ne2e: v0.28.0 committee review fixes');
+    await test('committee A: a record made in error leaves the counts, alerts and hand overs, stays on the phone, and can be put back', async () => {
+        const G = await device('Void');
+        await setup(G, 'Void');
+        await triage(G, 'TST', [true]);                        // P3
+        await G.waitForSelector('#result-screen.active');
+        await triage(G, 'TST', [false, true]);                 // P1
+        await G.waitForFunction(() => incidentLog.length === 2);
+        await G.evaluate(() => { voidRecord(); });
+        await answerDialog(G, true);
+        await G.waitForSelector('#void-card');
+        assert.deepStrictEqual(await G.evaluate(() => [incidentLog.length, liveRecords().length, categoryCounts(liveRecords()).P1.total, recordsForScope({ type: 'all' }).length, document.getElementById('btn-handover').disabled]), [2, 1, 0, 1, true]);
+        await G.evaluate(() => showLog());
+        assert.strictEqual(await G.evaluate(() => document.querySelectorAll('#log-body tr').length), 1);
+        await G.click('#log-void-note');
+        assert.strictEqual(await G.evaluate(() => document.querySelectorAll('#log-body tr.voided').length), 1);
+        await G.click('#log-body tr.voided');
+        await G.waitForSelector('#btn-unvoid');
+        await G.waitForTimeout(900);
+        await G.click('#btn-unvoid');
+        assert.strictEqual(await G.evaluate(() => liveRecords().length), 2);
+        assert.deepStrictEqual(await G.evaluate(() => auditLog.filter(a => /^RECORD_/.test(a.action)).map(a => a.action)), ['RECORD_VOIDED', 'RECORD_RESTORED']);
+        await G._ctx.close();
+    });
+    await test('committee A: "Worsened" tapped by mistake can be undone in full', async () => {
+        const G = await device('Worse');
+        await setup(G, 'Worse');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => submitReassessment('worsened'));
+        await G.waitForSelector('#btn-undo-worsened');
+        assert.strictEqual(await G.evaluate(() => patientAlerts(Date.now()).deteriorating.length), 1);
+        await G.click('#btn-undo-worsened');
+        assert.deepStrictEqual(await G.evaluate(() => { const a = patientAlerts(Date.now()), e = incidentLog[0]; return [a.deteriorating.length, a.overdue.length, e.reassessOutcome, pendingReTriageUid, 'worsenedPrev' in e]; }), [0, 0, '', null, false]);
+        await G._ctx.close();
+    });
+    await test('committee A: a hand over of many stays "not confirmed" until the receiver confirms; then the timers go with it', async () => {
+        const G = await device('BulkA'), H = await device('BulkB');
+        await setup(G, 'BulkA'); await setup(H, 'BulkB');
+        for (let i = 0; i < 6; i++) { await triage(G, 'TST', [false, true]); await G.waitForFunction(n => incidentLog.length === n, i + 1); }
+        await G.evaluate(() => { showScreen('home-screen'); openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        await page_visible(G, '#all-transfer-modal');
+        const texts = await G.evaluate(() => transferQrTexts());
+        assert.ok(texts.length > 1, 'needs several codes');
+        const id1 = await G.evaluate(() => _allTransfer.transferId);
+        // Part received, then the scanner is closed.
+        await H.evaluate(t => onScanSuccess(t), texts[0]);
+        await H.evaluate(() => { stopScanner(); });
+        assert.match(await H.textContent('#home-part-received'), new RegExp('1 of ' + texts.length));
+        // The sender closes: told it is not confirmed, and the home screen says so.
+        await G.evaluate(() => { askCloseAllTransfer(); });
+        await answerDialog(G, true);
+        await G.waitForFunction(() => document.getElementById('all-transfer-modal').style.display === 'none');
+        assert.match(await G.textContent('#home-alerts'), /6 hand overs not yet confirmed/);
+        // The same codes are shown again, so the receiver carries on where they were.
+        await G.evaluate(() => { openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        assert.strictEqual(await G.evaluate(() => _allTransfer.transferId), id1);
+        for (const t of texts.slice(1)) await H.evaluate(x => { _scanLastCode = null; return onScanSuccess(x); }, t);
+        await page_visible(H, '#bulk-receive-modal');
+        await H.evaluate(() => acceptBulkPreview());
+        const ack = await H.evaluate(() => document.getElementById('qr-modal').dataset.qrText);
+        await G.evaluate(a => { scanMode = 'TACK'; return onScanSuccess(a); }, ack);
+        await G.waitForFunction(() => incidentLog.every(e => e.handoverState === 'accepted'));
+        const later = await G.evaluate(() => { const a = patientAlerts(Date.now() + 60 * 60000); return [a.overdue.length, a.pending.length, categoryCounts(liveRecords()).P1.onScene, categoryCounts(liveRecords()).P1.total]; });
+        assert.deepStrictEqual(later, [0, 0, 0, 6]);
+        assert.strictEqual(await H.evaluate(() => patientAlerts(Date.now() + 60 * 60000).overdue.length), 6, 'the receiver has the timers');
+        await G.evaluate(() => { document.getElementById('ack-success-modal').style.display = 'none'; editEntry(0); });
+        assert.match(await G.textContent('#handed-card'), /Handed to BulkB/);
+        // Reassessed here after the hand over: their copy is out of date, and the timer is back.
+        await G.evaluate(() => submitReassessment('unchanged'));
+        assert.strictEqual(await G.evaluate(() => incidentLog[0].handoverState), 'accepted-outdated');
+        await G._ctx.close(); await H._ctx.close();
+    });
+    await test('committee A: Finish saves the archive before it offers to clear, and says what is still open', async () => {
+        const G = await device('Finish');
+        await setup(G, 'Finish');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => { finishIncident(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-message'), /1 casualty is not marked as handed over or evacuated/);
+        const [dl] = await Promise.all([G.waitForEvent('download'), G.click('#confirm-ok')]);
+        assert.match(dl.suggestedFilename(), /archive/);
+        await G.waitForFunction(() => /Can you see/.test(document.getElementById('confirm-title').textContent));
+        await G.click('#confirm-ok');
+        await G.waitForFunction(() => /Clear this phone now/.test(document.getElementById('confirm-title').textContent));
+        assert.strictEqual(await G.evaluate(() => document.getElementById('confirm-ok').disabled), true);
+        await G.click('#confirm-cancel');
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 1);
+        await G._ctx.close();
+    });
+    await test('committee A: the commander screen leaves out a record made in error, and lists it struck through under All', async () => {
+        const G = await device('VoidCmd');
+        await setup(G, 'VoidCmd');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForFunction(() => incidentLog.length === 1);
+        await triage(G, 'TST', [true]);
+        await G.waitForFunction(() => incidentLog.length === 2);
+        const recs = await G.evaluate(() => { incidentLog[0].voidedAt = Date.now(); incidentLog[0].voidedBy = 'VoidCmd'; return incidentLog.map(MITTLib.clonePatientRecord); });
+        const post = (m, p, pin, body, dk) => apiCore.handle(m, p, pin ? { 'x-incident-pin': pin, 'x-device-key': dk } : {}, JSON.stringify(body), '10.9.9.9');
+        const made = await post('POST', '/api/incident', '', { name: 'Void test', deviceId: 'AB12', keys: true }); assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const code = made.body.code, pin = made.body.pin;
+        const put = await post('PUT', `/api/incident/${code}/records`, pin, { deviceId: 'AB12', clientNow: Date.now(), triager: 'VoidCmd', app: '0.28.0', records: recs }, made.body.deviceKey);
+        assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+        const C = await G._ctx.newPage();
+        await C.goto(G.url().replace(/\/[^/]*$/, '/') + 'commander.html#' + code);
+        await C.fill('#in-code', code); await C.fill('#in-pin', pin);
+        await C.click('[data-act="signIn"]');
+        await C.waitForSelector('#rows tr.pt', { timeout: 15000 });
+        assert.strictEqual(await C.evaluate(() => document.querySelectorAll('#rows tr.pt').length), 1);
+        assert.match(await C.textContent('#counts'), /of 1 casualty recorded/);
+        await C.click('#stage-seg [data-stage="all"]');
+        assert.match(await C.textContent('#rows tr.voided'), /Recorded in error: not counted/);
+        await G._ctx.close();
+    });
     await test('v0.28.0: a double tap on "Next casualty" does not answer the next casualty\'s first question; YES works once the guard ends', async () => {
         const G = await device('Guard', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
         await setup(G, 'Guard');
@@ -2845,6 +2965,60 @@ async function test(name, fn) {
         assert.strictEqual(await G.evaluate(() => incidentLog.length), 2);
         await G._ctx.close();
     });
+    await test('committee B: YES is left of NO, "Next casualty" is pinned and nothing is under the answer bar, on every size and mode', async () => {
+        const G = await device('SizesB');
+        await setup(G, 'SizesB');
+        const box = sel => G.evaluate(x => { const e = document.querySelector(x), r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, h: r.height }; }, sel);
+        for (const [w, h] of [[320, 568], [360, 640], [360, 740], [390, 844], [412, 915], [768, 1024]]) {
+            await G.setViewportSize({ width: w, height: h });
+            for (const mode of ['', 'gloved', 'panic']) {
+                const at = `${w}x${h} ${mode}`;
+                await G.evaluate(m => { document.body.classList.remove('gloved', 'panic'); if (m) document.body.classList.add(m); initiateTriage('TST'); }, mode);
+                const y = await box('.btn-yes'), n = await box('.btn-no'), bar = await box('#q-answer-bar');
+                assert.ok(n.r <= w && y.r < n.l && Math.abs(y.t - n.t) < 1, 'YES left of NO at ' + at);
+                assert.ok(y.h >= 64, 'height at ' + at);
+                await G.evaluate(() => { document.querySelector('main').scrollTop = 99999; window.scrollTo(0, 99999); });
+                const u = await box('#btn-under2');
+                assert.ok(bar.t - u.b >= 16, `under-2 button clear of the answers at ${at}: ${bar.t - u.b}`);
+                for (const role of ['NON_HCP', 'HCP']) {
+                    // Not Breathing has the longest result.
+                    await G.evaluate(r => { userRole = r; initiateTriage('TST'); handleAnswer(false); handleAnswer(false); handleAnswer(false); handleAnswer(false); }, role);
+                    await G.waitForSelector('#result-screen.active');
+                    assert.strictEqual(await G.evaluate(() => currentEntry().category), 'NOT_BREATHING');
+                    const x = await box('.btn-next'), tag = await box('#result-tag');
+                    assert.ok(x.t > 0 && x.b <= h && x.h >= 64, `Next casualty in view at ${at}`);
+                    assert.ok(tag.t >= 0 && tag.t < x.t - 60, `category in view at ${at}`);
+                }
+            }
+        }
+        await G._ctx.close();
+    });
+    await test('committee B: child under 2 has its own banner; other casualties due a check are shown; a rate that cannot be right is refused', async () => {
+        const G = await device('BannerB', { viewport: { width: 320, height: 568 } });
+        await setup(G, 'BannerB');
+        await G.evaluate(() => { initiateTriage('TST'); handleAnswer(MITTLib.TST_UNDER2); });
+        assert.match(await G.textContent('#q-context'), /CHILD UNDER 2: this will be P1/);
+        await G.evaluate(() => stepBack());
+        assert.strictEqual(await G.isVisible('#q-context'), false);
+        assert.strictEqual(await G.isVisible('#q-due'), false);
+        await G.evaluate(() => { handleAnswer(false); handleAnswer(true); incidentLog[0].timestamp -= 20 * 60000; incidentLog[0].lastReassessed = null; initiateTriage('MITT'); });
+        assert.match(await G.textContent('#q-due'), /1 other due a check/);
+        await G.evaluate(() => { while (document.getElementById('question-screen').dataset.stepId !== 'rr') handleAnswer(MITTLib.mittNext(document.getElementById('question-screen').dataset.stepId, false).type === 'next' ? false : true); });
+        const clear = await G.evaluate(() => document.getElementById('q-answer-bar').getBoundingClientRect().top - document.getElementById('q-count-input').getBoundingClientRect().bottom);
+        assert.ok(clear >= 0, 'the number box is above the answers: ' + clear);
+        await G.fill('#q-count-input', '301');
+        assert.match(await G.textContent('#q-count-result'), /Check the number: 301 is not a likely breathing rate/);
+        assert.strictEqual(await G.evaluate(() => measuredVals.rr), undefined);
+        await G.fill('#q-count-input', '18');
+        assert.match(await G.textContent('#q-count-result'), /RR 18\/min: suggests YES/);
+        await G.evaluate(() => { confirmCancelCase(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        const order = await G.evaluate(() => document.getElementById('confirm-ok').getBoundingClientRect().top - document.getElementById('confirm-cancel').getBoundingClientRect().bottom);
+        assert.ok(order >= 0, '"Keep going" is on top');
+        await G.click('#confirm-cancel');
+        assert.ok(await G.isVisible('#question-screen'));
+        await G._ctx.close();
+    });
     await test('v0.28.0: two NO taps 0.45 s apart answer one question, not two', async () => {
         const G = await device('Guard 2');
         await setup(G, 'Guard');
@@ -2862,12 +3036,142 @@ async function test(name, fn) {
         await G.waitForFunction(s => document.getElementById('question-screen').dataset.stepId !== s, second);
         await G._ctx.close();
     });
+    await test('committee C: the log keeps its place, says when rows are hidden, and leads from one due casualty to the next', async () => {
+        const G = await device('LogC', { viewport: { width: 360, height: 740 } });
+        await setup(G, 'LogC');
+        // 30 casualties; number 5 is Not breathing, 6 a P1 one minute over, 7 a P3 long overdue.
+        await G.evaluate(() => {
+            const go = a => { initiateTriage('TST'); a.forEach(x => handleAnswer(x)); };
+            for (let i = 0; i < 30; i++) go(i === 5 ? [false, false, false, false] : i === 6 ? [false, true] : [true]);
+            const now = Date.now(), over = (i, m) => { const r = incidentLog[i]; r.lastReassessed = null; r.timestamp = now - MITTLib.REASSESS_INTERVALS.TST - m * 60000; };
+            over(6, 1); over(7, 50);
+            incidentLog[8].evacuated = true; incidentLog[9].cardNo = 'ZZ991';
+            showLog();
+        });
+        const cats = await G.evaluate(() => [5, 6, 7].map(i => incidentLog[i].category));
+        assert.deepStrictEqual(cats, ['NOT_BREATHING', 'P1', 'P3']);
+        const ids = await G.evaluate(() => [5, 6, 7].map(i => incidentLog[i].id));
+        assert.strictEqual(await G.isVisible('#log-count'), false);
+        const pos = () => G.evaluate(() => window.scrollY + document.querySelector('main').scrollTop);
+        await G.locator('#log-body tr').nth(20).scrollIntoViewIfNeeded();
+        const before = await pos();
+        assert.ok(before > 300, 'scrolled: ' + before);
+        await G.locator('#log-body tr').nth(20).click();
+        await G.waitForSelector('#btn-back-log', { state: 'visible' });
+        assert.strictEqual(await G.isVisible('.btn-next'), false);
+        await G.waitForTimeout(900);
+        await G.click('#btn-back-log');
+        const after = await pos();
+        assert.ok(Math.abs(after - before) < 5, `same place: ${before} then ${after}`);
+        await G.selectOption('#log-filter', '__alerts');
+        assert.match(await G.textContent('#log-count-text'), /Showing 3 of 30, most urgent first/);
+        assert.deepStrictEqual(await G.$$eval('#log-body tr td:nth-child(2) strong', e => e.map(x => x.textContent)), ids);
+        await G.locator('#log-body tr').first().click();
+        await G.waitForTimeout(900);
+        assert.ok((await G.textContent('#btn-next-due')).includes(ids[1]));
+        await G.click('#btn-next-due');
+        await G.waitForTimeout(900);
+        assert.strictEqual(await G.evaluate(() => currentEntry().id), ids[1]);
+        await G.evaluate(() => { openReassessModal(); submitReassessment('unchanged'); });
+        assert.ok((await G.textContent('#btn-next-due')).includes(ids[2]));
+        await G.evaluate(() => { document.getElementById('btn-next-due').click(); submitReassessment('unchanged'); });
+        assert.strictEqual(await G.locator('#btn-next-due').count(), 0, 'nobody left');
+        await G.evaluate(() => showLog());
+        await G.click('#log-count .btn');
+        assert.strictEqual(await G.$$eval('#log-body tr', r => r.length), 30);
+        await G.selectOption('#log-filter', '__evacuated');
+        assert.strictEqual(await G.$$eval('#log-body tr', r => r.length), 1);
+        await G.selectOption('#log-filter', '__nothanded');
+        assert.strictEqual(await G.$$eval('#log-body tr', r => r.length), 29);
+        await G.evaluate(() => clearLogFilter());
+        await G.fill('#log-search', 'zz991');
+        assert.strictEqual(await G.$$eval('#log-body tr', r => r.length), 1);
+        // A new casualty leaves the log behind.
+        await G.evaluate(() => { initiateTriage('TST'); handleAnswer(true); });
+        assert.strictEqual(await G.isVisible('#log-nav'), false);
+        assert.strictEqual(await G.isVisible('.btn-next'), true);
+        await G._ctx.close();
+    });
+    await test('committee C: Not breathing is decided directly by a clinician or re-asked if now breathing; a less urgent re-triage is checked once', async () => {
+        const G = await device('NbC');
+        await setup(G, 'NbC');
+        const nb = () => G.evaluate(() => { pendingReTriageUid = null; initiateTriage('TST'); [false, false, false, false].forEach(a => handleAnswer(a)); });
+        const cat = () => G.evaluate(() => currentEntry().category);
+        // Clinician: P1 directly
+        await nb();
+        assert.strictEqual(await G.isVisible('#btn-mitt-now'), false);
+        await G.evaluate(() => openReassessModal());
+        assert.strictEqual(await G.isVisible('#reassess-usual'), false);
+        await G.click('#nb-p1');
+        assert.strictEqual(await cat(), 'P1');
+        // Clinician: re-triage from anywhere leads to the same choice; Dead asks for the time and stores the date
+        await nb();
+        await G.evaluate(() => mittThisPatient());
+        await page_visible(G, '#nb-dead');
+        await G.click('#nb-dead');
+        await page_visible(G, '#tod-modal');
+        await G.evaluate(() => confirmDeath('now'));
+        assert.strictEqual(await cat(), 'DEAD');
+        assert.match(await G.evaluate(() => currentEntry().tod), /^\d\d:\d\d \d\d\/\d\d\/\d{4}$/);
+        assert.strictEqual(await G.evaluate(() => auditLog.filter(a => a.action === 'NOT_BREATHING_DECISION').length), 2);
+        // Less urgent: asked once; No keeps the old category, Yes saves and records it
+        await G.evaluate(() => { initiateTriage('TST'); [false, true].forEach(a => handleAnswer(a)); });
+        assert.strictEqual(await cat(), 'P1');
+        const uid = await G.evaluate(() => currentEntry().uid);
+        const now = () => G.evaluate(u => incidentLog[indexByUid(u)].category, uid);
+        await G.evaluate(() => { reTriage(); initiateTriage('TST'); handleAnswer(true); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-modal'), /P1 to P3: is that right\?/);
+        assert.strictEqual(await now(), 'P1');
+        await answerDialog(G, false);
+        await G.waitForTimeout(100);
+        assert.strictEqual(await now(), 'P1');
+        assert.ok(await G.isVisible('#question-screen'));
+        await G.evaluate(() => handleAnswer(true));
+        await answerDialog(G, true);
+        await G.waitForFunction(u => incidentLog[indexByUid(u)].category === 'P3', uid);
+        assert.ok(await G.evaluate(() => auditLog.some(a => a.action === 'RETRIAGE_COMPLETE' && /less urgent, confirmed/.test(a.details))));
+        // Non-medical: two choices; "now breathing" goes through the questions and may change the category, once
+        await nb();
+        await G.evaluate(() => { userRole = 'NON_HCP'; renderResultScreen(currentEntry()); openReassessModal(); });
+        await G.click('#nb-still');
+        assert.strictEqual(await cat(), 'NOT_BREATHING');
+        await G.evaluate(() => openReassessModal());
+        await G.click('#nb-now');
+        await page_visible(G, '#question-screen');
+        await G.evaluate(() => [false, false, false, true].forEach(a => handleAnswer(a)));
+        assert.strictEqual(await cat(), 'P1');
+        await nb();
+        assert.strictEqual(await G.evaluate(() => { reTriage(); return pendingReTriageUid; }), null, 'plain re-triage still needs a clinician');
+        await G._ctx.close();
+    });
+    await test('committee C: dates on old records, a readable print with a training mark, and casualty numbers in Settings', async () => {
+        const G = await device('PrintC');
+        await setup(G, 'PrintC');
+        await G.evaluate(() => { initiateTriage('TST'); handleAnswer(true); const r = incidentLog[0]; r.createdAt = r.timestamp = Date.now() - 3 * 86400000; r.notes = '<b>note</b>'; initiateTriage('TST'); handleAnswer(false); handleAnswer(true); showLog(); });
+        const times = await G.$$eval('#log-body tr td:first-child', e => e.map(x => x.textContent));
+        assert.match(times[0], /^\d\d:\d\d$/);
+        assert.match(times[1], /^\d{1,2} \w{3,4} \d\d:\d\d/);
+        await G.evaluate(() => { window._printed = null; window.print = () => { const a = document.getElementById('print-area'); window._printed = { text: a.innerText, rows: a.querySelectorAll('tbody tr').length, bold: a.querySelectorAll('b').length }; }; printLog(); });
+        await G.waitForFunction(() => window._printed);
+        const p = await G.evaluate(() => window._printed);
+        assert.strictEqual(p.rows, 2); assert.strictEqual(p.bold, 0);
+        assert.match(p.text, /training/i); assert.match(p.text, /2 records: P1 1, P2 0, P3 1/);
+        await G.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        assert.strictEqual(await G.evaluate(() => document.body.classList.contains('printing-log')), false);
+        await G.evaluate(() => openModesMenu());
+        await G.selectOption('#set-id-mode', 'MANUAL');
+        assert.strictEqual(await G.evaluate(() => idMode), 'MANUAL');
+        assert.ok(await G.evaluate(() => auditLog.some(a => a.action === 'ID_MODE')));
+        await G._ctx.close();
+    });
     await test('v0.28.0: the result says to tag the casualty; "Change the last answer" sits clear of "Next casualty" and its question says whose answer it is', async () => {
         const G = await device('Tag', { viewport: { width: 360, height: 740 } });
         await setup(G, 'Tag', 'NON_HCP');
         await triage(G, 'TST', [false, true]);                // P1 severe bleeding
         await G.waitForSelector('#result-screen.active');
-        assert.match(await G.textContent('#rs-tag'), /matching colour tag/);
+        assert.match(await G.textContent('#rs-tag'), /matching colour tag on the casualty and write \d{3} on it/);
+        assert.ok((await G.evaluate(() => currentEntry().id)).endsWith((await G.textContent('#rs-tag')).match(/write (\d+)/)[1]));
         assert.ok(await G.isVisible('#rs-tag'));
         const gap = await G.evaluate(() => document.querySelector('.btn-next').getBoundingClientRect().top - document.getElementById('btn-change-answer').getBoundingClientRect().bottom);
         assert.ok(gap >= 16, 'gap ' + gap);
@@ -2881,6 +3185,131 @@ async function test(name, fn) {
         await G.evaluate(() => { showScreen('home-screen'); initiateTriage('TST'); });
         assert.strictEqual(await G.isVisible('#q-context'), false, 'a new casualty has no such strip');
         await G._ctx.close();
+    });
+    await test('committee D: jobs and decisions stay on the phone until read, and the commander screen says who has them; the table can be searched', async () => {
+        const S = await device('StartD');
+        await setup(S, 'Silver Dee');
+        await S.evaluate(() => cmdStart({ quiet: true, commander: true }));
+        await S.waitForFunction(() => cmdActive(), null, { timeout: 15000 });
+        const inc = await S.evaluate(() => ({ code: CMD.cfg.code, pin: cmdTriagerPin(), cmdPin: CMD.cfg.cmdPin }));
+        await S.evaluate(() => { cmdShowDetails(); });
+        assert.strictEqual(await S.isVisible('#cmd-end-btn'), false, 'End is not in Add people');
+        await S.evaluate(() => { window._copied = ''; window.copyText = t => { window._copied = t; }; cmdCopyLink(); });
+        const copied = await S.evaluate(() => window._copied);
+        if (copied) assert.ok(!copied.includes(inc.cmdPin), 'the commander PIN is not in the shared text');
+        await S.evaluate(() => closeCmdDetails());
+        const T = await device('MedicD');
+        await setup(T, 'Medic Dee', 'HCP');
+        assert.strictEqual(await T.evaluate(s => cmdJoin(s.code, s.pin), inc), true);
+        await triage(T, 'TST', [false, true]);
+        await triage(T, 'TST', [true]);
+        await T.evaluate(() => cmdPush(true));
+        await T.waitForFunction(() => CMD.dirty.size === 0 && CMD.lastSentAt > 0, null, { timeout: 10000 });
+        const W = await device('ScreenD', { viewport: { width: 1366, height: 768 } });
+        await W.goto(`http://localhost:${new URL(S.url()).port}/commander.html`);
+        await W.fill('#in-code', inc.code); await W.fill('#in-pin', inc.cmdPin); await W.fill('#in-by', 'Silver Dee');
+        await W.click('[data-act="signIn"]');
+        await W.waitForFunction(() => document.querySelectorAll('#rows tr').length === 2, null, { timeout: 10000 });
+        await W.evaluate(() => { try { closePeople(); } catch (e) {} });
+        assert.match(await W.textContent('.count.total'), /2/);
+        assert.doesNotMatch(await W.textContent('#counts'), /P1 Hold/i, 'no P1 Hold tile while it is off');
+        const fits = await W.evaluate(() => { const b = document.querySelector('.tbl-wrap'); return [b.scrollWidth, b.clientWidth]; });
+        assert.ok(fits[0] <= fits[1] + 1, 'every column fits: ' + fits);
+        const id = await T.evaluate(() => incidentLog[1].id);
+        await W.fill('#tbl-find', id);
+        assert.strictEqual(await W.locator('#rows tr').count(), 1);
+        await W.fill('#tbl-find', 'nobody-here');
+        assert.match(await W.textContent('#rows'), /No casualty matches/);
+        await W.fill('#tbl-find', '');
+        // A decision: how many clinicians' phones have it, before and after the phone reports.
+        await W.evaluate(() => savePolicy({ p1Hold: { on: true, by: 'Silver Dee' } }));
+        await W.waitForFunction(() => /0 of 1 clinician/.test(document.getElementById('decisions').textContent), null, { timeout: 8000 });
+        assert.match(await W.textContent('#counts'), /P1 Hold/i, 'the tile is there once it is allowed');
+        const dev = await T.evaluate(() => deviceId);
+        await W.selectOption(`.ph-job[data-dev="${dev}"]`, 'Loading point');
+        await W.waitForFunction(() => /waiting for the phone/.test(document.getElementById('phones').textContent), null, { timeout: 8000 });
+        await T.evaluate(() => cmdPush(true));
+        await T.waitForFunction(() => CMD.cfg.jobCard && CMD.cfg.holdCard, null, { timeout: 8000 });
+        await T.evaluate(() => { resetToHome(); });
+        await T.waitForSelector('#home-job-card', { state: 'visible' });
+        await T.waitForSelector('#home-hold-card', { state: 'visible' });
+        await T.waitForTimeout(1200);
+        await W.evaluate(() => refreshNow());
+        await W.waitForFunction(() => /1 of 1 clinician/.test(document.getElementById('decisions').textContent) && /not read yet/.test(document.getElementById('phones').textContent), null, { timeout: 8000 });
+        await T.click('#home-job-card button');
+        assert.strictEqual(await T.locator('#home-job-card').count(), 0);
+        await T.waitForTimeout(1200);
+        await W.evaluate(() => refreshNow());
+        await W.waitForFunction(() => /seen by the person/.test(document.getElementById('phones').textContent), null, { timeout: 8000 });
+        // METHANE raises an alert.
+        await T.evaluate(() => { document.getElementById('m-loc').value = 'Station Road'; saveMethane(); return cmdPush(true); });
+        await T.waitForTimeout(1200);
+        await W.evaluate(() => refreshNow());
+        await W.waitForFunction(() => /METHANE received/.test(document.getElementById('alerts').textContent), null, { timeout: 8000 });
+        // Wall: one line for the phones.
+        await W.evaluate(() => toggleWall());
+        assert.ok(await W.isVisible('#phones-wall'));
+        assert.match(await W.textContent('#phones-wall'), /1 phone, all reporting/);
+        // Ending needs END typed; the joined phone gets a message and a card that stays.
+        await S.evaluate(() => { cmdEndIncident(); });
+        await answerDialog(S, true, 'no');
+        await S.waitForTimeout(300);
+        assert.ok(await S.evaluate(() => cmdActive()), 'still running');
+        await S.evaluate(() => { cmdEndIncident(); });
+        await answerDialog(S, true, 'END');
+        await S.waitForFunction(() => !cmdActive(), null, { timeout: 8000 });
+        await T.evaluate(() => { resetToHome(); return cmdPush(true); });
+        await T.waitForSelector('#confirm-modal', { state: 'visible', timeout: 5000 });
+        assert.match(await T.textContent('#confirm-modal'), /incident has ended/i);
+        await T.click('#confirm-ok');
+        assert.ok(await T.isVisible('#home-ended-card'));
+        await T.click('#home-ended-card button');
+        assert.strictEqual(await T.locator('#home-ended-card').count(), 0);
+        await S._ctx.close(); await T._ctx.close(); await W._ctx.close();
+    });
+    await test('committee E: result announced and focused, Escape and Tab in sheets, night-mode contrast, one word for a casualty, no-camera scanner', async () => {
+        const W = await device('E1', { viewport: { width: 360, height: 740 } }); await setup(W, 'Dr E', 'HCP');
+        await triage(W, 'TST', [true]);
+        const said = await W.evaluate(() => ({ focus: document.activeElement.id, live: document.getElementById('aria-alert-region').textContent }));
+        assert.strictEqual(said.focus, 'result-tag'); assert.match(said.live, /^P3, delayed\./);
+        // Escape closes the More panel only; Tab stays inside a dialog.
+        await W.evaluate(() => openPatientMore());
+        await W.keyboard.press('Escape');
+        assert.deepStrictEqual(await W.evaluate(() => [document.getElementById('patient-more').classList.contains('open'), document.body.dataset.screen]), [false, 'result-screen']);
+        await W.evaluate(() => openResetMenu());
+        for (let i = 0; i < 12; i++) await W.keyboard.press('Tab');
+        assert.ok(await W.evaluate(() => !!document.activeElement.closest('.modal-overlay')), 'Tab stayed in the dialog');
+        await W.keyboard.press('Escape');
+        // A less urgent category by hand asks first; "No" keeps the old one.
+        await W.evaluate(() => { document.getElementById('p-cat-override').value = 'P1'; return onCategoryPicked(); });
+        assert.strictEqual(await W.evaluate(() => currentEntry().category), 'P1', 'more urgent: no question');
+        const pick = yes => W.evaluate(async y => { document.getElementById('p-cat-override').value = 'P3'; const d = onCategoryPicked(); await new Promise(r => setTimeout(r, 50)); resolveConfirm(y); await d; return [currentEntry().category, document.getElementById('p-cat-override').value]; }, yes);
+        assert.deepStrictEqual(await pick(false), ['P1', 'P1']); assert.deepStrictEqual(await pick(true), ['P3', 'P3']);
+        // Quick buttons do not repeat themselves.
+        assert.strictEqual(await W.evaluate(() => { ['Adult', 'Adult', 'Male', 'Child'].forEach(addDemoText); return document.getElementById('p-demos').value; }), 'Male / Child');
+        // White text on every filled control in night mode is at least 4.5:1, and a toast lets taps through.
+        const bad = await W.evaluate(() => {
+            const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+            document.body.classList.add('night-mode'); const out = [];
+            const check = name => document.querySelectorAll('header, .screen.active .btn, .dash-card, #result-tag, #tag-text').forEach(e => {
+                if (!e.getClientRects().length) return; const s = getComputedStyle(e); if (!/^rgb\(/.test(s.backgroundColor)) return;
+                const a = lum(s.color), b = lum(s.backgroundColor), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (r < 4.5) out.push(`${name} ${e.id || e.className} ${r.toFixed(2)}`); });
+            document.documentElement.style.setProperty('transition', 'none');
+            check('result'); resetToHome(); check('home'); showLog(); check('log'); document.body.classList.remove('night-mode'); return out; });
+        assert.strictEqual(bad.join(" | "), "");
+        assert.strictEqual(await W.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents), 'none');
+        // The words people read: no "patient" on the main screens.
+        const words = await W.evaluate(() => { let t = ''; [() => resetToHome(), () => showLog(), () => editEntry(0), () => initiateTriage('TST')].forEach(f => { f(); t += document.querySelector('main, body').innerText; }); return (t.match(/.{0,20}\bpatients?\b.{0,20}/gi) || []).filter(x => !/real patient|patient names/i.test(x)); });
+        assert.strictEqual(words.join(" | "), "");
+        // No camera: the scanner stays open and offers the ways that need none.
+        await W.evaluate(() => { resetToHome(); scanMode = 'RECEIVE'; document.getElementById('scanner-modal').style.display = 'flex'; scannerNoCamera('No camera found.'); });
+        assert.ok(await W.isVisible('#btn-scan-file')); assert.ok(await W.isVisible('#btn-scan-paste')); assert.match(await W.textContent('#scan-instruction'), /transfer file/);
+        await W.evaluate(() => stopScanner());
+        // The offline label explains itself.
+        await W.evaluate(() => { setOfflineStatus('none', '⚠ Not saved for offline'); explainOffline(); });
+        assert.match(await W.textContent('#confirm-message'), /will not open without signal/);
+        await W.evaluate(() => resolveConfirm(true));
+        await W._ctx.close();
     });
     await test('v0.28.0: while a re-triage waits for its tool the home buttons name the casualty; one "MITT this patient now" does not move the next new casualty onto MITT', async () => {
         const G = await device('Retriage');
