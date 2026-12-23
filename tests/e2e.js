@@ -16,6 +16,10 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 // real page code and the real request handling without Netlify.
 const { createCore, memoryStore } = require('../netlify/lib/incident-core.js');
 const apiCore = createCore({ store: memoryStore() });
+// One address may start only ten incidents an hour (tested in incident-core.test.js); the whole suite starts more than
+// that, so each start here comes from its own address.
+let startsSeen = 0;
+const clientOf = req => req.method === 'POST' && /^\/api\/incident\/?(\?|$)/.test(req.url) ? `start-${++startsSeen}` : req.socket.remoteAddress;
 function serve() {
     return new Promise(resolve => {
         const srv = http.createServer((req, res) => {
@@ -23,7 +27,7 @@ function serve() {
                 let body = '';
                 req.on('data', c => { body += c; });
                 req.on('end', () => {
-                    apiCore.handle(req.method, req.url.split('?')[0], req.headers, body, req.socket.remoteAddress).then(r => {
+                    apiCore.handle(req.method, req.url.split('?')[0], req.headers, body, clientOf(req)).then(r => {
                         if (process.env.E2E_LOG) console.log(`    [api ${new Date().toISOString().slice(11, 23)}] ${req.method} ${req.url} -> ${r.status}${req.headers['x-incident-seq'] ? ' seq ' + req.headers['x-incident-seq'] : ''} ${body.slice(0, 60)}`);
                         res.writeHead(r.status, r.headers);
                         res.end(r.body === null || r.body === undefined ? '' : JSON.stringify(r.body));
