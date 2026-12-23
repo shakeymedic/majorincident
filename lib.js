@@ -20,7 +20,7 @@
         P3:            { short: 'P3', label: 'DELAYED', colour: '#007F3B', text: '#FFFFFF' },
         NOT_BREATHING: { short: 'Not Breathing', label: 'BREATHING NOT DETECTED', colour: '#A7A9AC', text: '#000000' },
         DEAD:          { short: 'DEAD', label: 'DECEASED', colour: '#000000', text: '#FFFFFF' },
-        P1_HOLD:       { short: 'P1 Hold', label: 'P1 HOLD', colour: '#00AEEF', text: '#FFFFFF' },
+        P1_HOLD:       { short: 'P1 Hold', label: 'P1 HOLD', colour: '#00AEEF', text: '#0F172A' },
     };
     function isValidCategory(c) { return CATEGORIES.indexOf(c) > -1; }
     function categoryShort(c) { return (CATEGORY_INFO[c] && CATEGORY_INFO[c].short) || String(c || ''); }
