@@ -3808,7 +3808,7 @@
     }
     document.addEventListener('click', (ev) => {
         if (Date.now() - _screenShownAt >= _screenGuardMs) return;
-        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #question-screen.active .btn-yes, #question-screen.active .btn-no, #question-screen.active #btn-under2, #question-screen.active .q-nav button, #one-hand-bar button') : null;
+        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #question-screen.active .btn-yes, #question-screen.active .btn-no, #question-screen.active #btn-under2, #question-screen.active .q-nav button:not(#btn-back), #one-hand-bar button') : null;
         if (!t || !ev.isTrusted) return;
         ev.preventDefault(); ev.stopPropagation();
     }, true);
@@ -4896,7 +4896,7 @@
         setText('qr-expiry', `Check code ${MITTLib.shortCodeFromHash(wrapper.h)} • version ${wrapper.rv} • app v${APP_VERSION}`);
         $('btn-demo-ack').style.display = demoMode() ? '' : 'none';
         // Demo: the practice button sits straight under the steps, so it is on screen without scrolling.
-        if (demoMode()) { try { const st = $('qr-steps'); st.parentNode.insertBefore($('btn-demo-ack'), st.nextSibling); } catch (e) {} }
+        if (demoMode()) { try { const st = $('qr-steps'); st.parentNode.insertBefore($('btn-demo-ack'), st); } catch (e) {} }
         $('qr-modal').style.display = 'flex';
         entry.lastQr = { hash: wrapper.h, rv: wrapper.rv, at: Date.now(), content: qrContentHash(entry) };
         entry.handoverState = 'pending';
