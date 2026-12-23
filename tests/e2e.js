@@ -901,7 +901,7 @@ async function test(name, fn) {
         assert.deepStrictEqual(rsteps, ['done', 'now', '']);
         await S.evaluate(() => closeQR());
         await page_visible(S, '#handover-flow-modal');
-        assert.match(await S.textContent('#handover-flow-title'), /step 3 of 3/);
+        assert.match(await S.textContent('#handover-flow-title'), /last step/);
         assert.ok(await S.isVisible('text=Scan their confirmation code'));
         await S.evaluate(() => generateMyIdentityQR());
         assert.strictEqual(await S.isVisible('#qr-steps'), false);
