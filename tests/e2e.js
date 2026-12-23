@@ -159,7 +159,7 @@ async function test(name, fn) {
         assert.strictEqual(await A.isVisible('#btn-under2'), true);
         await A.evaluate(() => handleAnswer(false));
         assert.strictEqual(await A.isVisible('#btn-under2'), false, 'only on Walking?');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => stepBack());
         assert.strictEqual(await A.isVisible('#btn-under2'), true);
         const before = await A.evaluate(() => incidentLog.length);
@@ -169,7 +169,7 @@ async function test(name, fn) {
         assert.match(await A.textContent('#question-text'), /Severe bleeding/);
         assert.match(await A.textContent('#clinical-instruction-box'), /P1 whatever the answer/);
         assert.strictEqual(await A.evaluate(() => incidentLog.length), before, 'nothing saved yet');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => handleAnswer(false));
         const e = await A.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.strictEqual(e.category, 'P1');
@@ -178,8 +178,9 @@ async function test(name, fn) {
         assert.match(e.action, /recovery position/);
         // Severe bleeding in a child under 2: P1, bleeding recorded, follow-on care on the result.
         await A.evaluate(() => { resetToHome(); initiateTriage('TST'); });
+        await A.waitForTimeout(850);   // v0.28.0: a question screen that has just appeared ignores taps for 0.8 s
         await A.click('#btn-under2');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => handleAnswer(true));
         const b = await A.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.strictEqual(b.category, 'P1');
@@ -2012,7 +2013,7 @@ async function test(name, fn) {
         assert.strictEqual(e.c, 'P2'); assert.match(e.a, /HR 140\/min \(answer kept against this reading\)/);
         // A second tap on YES lands on "Next casualty" but is ignored in the first 0.8 s
         await F.evaluate(() => resetToHome());
-        await F.click('#btn-start-triage'); await F.waitForTimeout(500);
+        await F.click('#btn-start-triage'); await F.waitForTimeout(900);
         const box = await F.locator('button.btn-yes:visible').first().boundingBox();
         await F.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
         await F.waitForTimeout(450);
@@ -2819,6 +2820,138 @@ async function test(name, fn) {
         await V.context().close();
         await T.context().close();
         await S._ctx.close();
+    });
+    console.log('\ne2e: v0.28.0 committee review fixes');
+    await test('v0.28.0: a double tap on "Next casualty" does not answer the next casualty\'s first question; YES works once the guard ends', async () => {
+        const G = await device('Guard', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+        await setup(G, 'Guard');
+        await triage(G, 'TST', [true]);                       // P3 (walking)
+        await G.waitForSelector('#result-screen.active');
+        await G.waitForTimeout(900);                          // the result screen's own guard
+        const box = await G.locator('.btn-next').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await G.touchscreen.tap(x, y);
+        await G.waitForSelector('#question-screen.active');
+        assert.strictEqual(await G.evaluate(() => document.body.classList.contains('tap-wait')), true, 'the buttons are dimmed while taps are ignored');
+        await G.waitForTimeout(250);
+        await G.touchscreen.tap(x, y);                        // the second tap of a double tap, wherever it lands
+        await G.waitForTimeout(200);
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 1, 'no phantom record');
+        assert.strictEqual(await G.evaluate(() => document.getElementById('question-screen').dataset.stepId), 'walking', 'still on the first question');
+        await G.waitForTimeout(700);
+        assert.strictEqual(await G.evaluate(() => document.body.classList.contains('tap-wait')), false);
+        await G.click('#question-screen .btn-yes');
+        await G.waitForSelector('#result-screen.active');
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 2);
+        await G._ctx.close();
+    });
+    await test('v0.28.0: two NO taps 0.45 s apart answer one question, not two', async () => {
+        const G = await device('Guard 2');
+        await setup(G, 'Guard');
+        await G.evaluate(() => initiateTriage('TST'));
+        await G.waitForTimeout(900);
+        await G.click('#question-screen .btn-no');            // Walking? NO
+        await G.waitForFunction(() => document.getElementById('question-screen').dataset.stepId !== 'walking');
+        const second = await G.evaluate(() => document.getElementById('question-screen').dataset.stepId);
+        await G.waitForTimeout(450);
+        await G.click('#question-screen .btn-no');            // ignored
+        await G.waitForTimeout(100);
+        assert.strictEqual(await G.evaluate(() => document.getElementById('question-screen').dataset.stepId), second);
+        await G.waitForTimeout(500);
+        await G.click('#question-screen .btn-no');            // taken
+        await G.waitForFunction(s => document.getElementById('question-screen').dataset.stepId !== s, second);
+        await G._ctx.close();
+    });
+    await test('v0.28.0: the result says to tag the casualty; "Change the last answer" sits clear of "Next casualty" and its question says whose answer it is', async () => {
+        const G = await device('Tag', { viewport: { width: 360, height: 740 } });
+        await setup(G, 'Tag', 'NON_HCP');
+        await triage(G, 'TST', [false, true]);                // P1 severe bleeding
+        await G.waitForSelector('#result-screen.active');
+        assert.match(await G.textContent('#rs-tag'), /matching colour tag/);
+        assert.ok(await G.isVisible('#rs-tag'));
+        const gap = await G.evaluate(() => document.querySelector('.btn-next').getBoundingClientRect().top - document.getElementById('btn-change-answer').getBoundingClientRect().bottom);
+        assert.ok(gap >= 16, 'gap ' + gap);
+        const id = await G.evaluate(() => incidentLog[0].id);
+        await G.evaluate(() => changeLastAnswer());
+        await G.waitForSelector('#question-screen.active');
+        assert.ok(await G.isVisible('#q-context'));
+        const ctx = await G.textContent('#q-context');
+        assert.ok(ctx.includes('Changing the last answer for ' + id) && /Not a new casualty/.test(ctx), ctx);
+        await G.evaluate(() => { handleAnswer(false); });
+        await G.evaluate(() => { showScreen('home-screen'); initiateTriage('TST'); });
+        assert.strictEqual(await G.isVisible('#q-context'), false, 'a new casualty has no such strip');
+        await G._ctx.close();
+    });
+    await test('v0.28.0: while a re-triage waits for its tool the home buttons name the casualty; one "MITT this patient now" does not move the next new casualty onto MITT', async () => {
+        const G = await device('Retriage');
+        await setup(G, 'Retriage');
+        await triage(G, 'TST', [false, false, false, true, true]);
+        await G.waitForSelector('#result-screen.active');
+        const id = await G.evaluate(() => incidentLog[0].id);
+        await G.evaluate(() => reTriage());
+        await G.waitForSelector('#home-screen.active');
+        assert.ok((await G.textContent('#btn-start-triage')).includes('RE-TRIAGE ' + id));
+        assert.ok((await G.textContent('#btn-mitt')).includes('Re-triage ' + id));
+        await G.evaluate(() => cancelReTriage());
+        assert.match(await G.textContent('#btn-start-triage'), /^START TRIAGE/);
+        await G.evaluate(() => { currentLogIndex = 0; renderResultScreen(incidentLog[0]); });
+        await G.evaluate(() => mittThisPatient());
+        await G.waitForSelector('#question-screen.active');
+        assert.ok((await G.textContent('#q-context')).includes('Re-triage of ' + id));
+        await G.evaluate(() => { handleAnswer(true); });      // catastrophic bleeding: P1
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => nextPatient());
+        assert.strictEqual(await G.evaluate(() => currentTool), 'TST');
+        await G._ctx.close();
+    });
+    await test('v0.28.0: typed tag numbers are tidied, so "t 1234" is the same casualty as "T1234"; Enter starts', async () => {
+        const G = await device('Typed');
+        await setup(G, 'Typed');
+        await G.evaluate(() => { setIdMode('MANUAL'); initiateTriage('TST'); });
+        await page_visible(G, '#manual-id-modal');
+        await G.fill('#manual-id-input', 't1234');
+        await G.press('#manual-id-input', 'Enter');
+        await G.waitForSelector('#question-screen.active');
+        assert.strictEqual(await G.textContent('#q-patient-id'), 'T1234');
+        await G.evaluate(() => handleAnswer(true));
+        await G.evaluate(() => initiateTriage('TST'));
+        await G.fill('#manual-id-input', 'T 1234');
+        await G.evaluate(() => { submitManualId(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-title'), /T1234 already exists/);
+        await G.click('#confirm-cancel');
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 1);
+        await G._ctx.close();
+    });
+    await test('v0.28.0: the hand-over sheet has a Close at the top, and the receiver\'s Accept stays in view', async () => {
+        const G = await device('Sheet', { viewport: { width: 360, height: 740 } });
+        await setup(G, 'Sheet');
+        await triage(G, 'TST', [true]);
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => generatePatientQR());
+        await page_visible(G, '#qr-modal');
+        const r = await G.evaluate(() => { const b = document.querySelector('#qr-modal .qr-close-top').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height }; });
+        assert.ok(r.top >= 0 && r.bottom <= 740 && r.h >= 48, JSON.stringify(r));
+        await G.click('#qr-modal .qr-close-top');
+        assert.strictEqual(await G.isVisible('#qr-modal'), false);
+        assert.strictEqual(await G.evaluate(() => getComputedStyle(document.querySelector('#preview-modal .modal-actions')).position), 'sticky');
+        assert.strictEqual(await G.evaluate(() => getComputedStyle(document.querySelector('#bulk-receive-modal .modal-actions')).position), 'sticky');
+        await G._ctx.close();
+    });
+    await test('v0.28.0: leaving the incident or clearing the phone warns when casualties have not reached the commander', async () => {
+        const G = await device('Unsent');
+        await setup(G, 'Unsent');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { CMD.cfg = { code: 'ABCDEF', pin: '123456' }; CMD.dirty.add(incidentLog[0].uid); cmdStop(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-message'), /1 casualty has NOT reached the commander yet/);
+        await G.click('#confirm-cancel');
+        await G.evaluate(() => { clearAndRestart(); });
+        await G.waitForFunction(() => /Clear everything/.test(document.getElementById('confirm-title').textContent));
+        assert.match(await G.textContent('#confirm-message'), /1 casualty has NOT reached the commander yet and will be lost/);
+        await G.click('#confirm-cancel');
+        await G.evaluate(() => { CMD.dirty.clear(); CMD.cfg = null; });
+        await G._ctx.close();
     });
     await test('no uncaught page errors', async () => { assert.deepStrictEqual(errors, []); });
     await browser.close();

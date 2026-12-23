@@ -442,6 +442,16 @@ function render(opts) {
     renderPeople(devs);
     setText('phones-note', `${devs.length} phone${devs.length === 1 ? '' : 's'}; red = no report for 5 minutes${devs.some(d => d.position) ? ' • 📍 = shares its position (opt-in on the phone)' : ''}`);
     renderSos(devs);
+    // v0.28.0 (committee review): a dashboard opened or reloaded after phones went quiet showed green LIVE and no
+    // warning; the red rows were far down the page. This pill is worked out on every refresh.
+    const sp = $('silent-pill');
+    if (sp) {
+        const team = devs.filter(d => !d.commander);
+        const quiet = team.filter(d => d.stale).length;
+        sp.hidden = !quiet;
+        sp.textContent = quiet ? `⚠ ${quiet} of ${team.length} phone${team.length === 1 ? '' : 's'} silent` : '';
+        if (!sp._wired) { sp._wired = true; sp.addEventListener('click', () => { const c = $('phones-card'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }
+    }
     // sectors
     const sectors = {};
     onScene.filter(r => stage(r) === 'field').forEach(r => { const s = r.sector || 'No sector'; sectors[s] = sectors[s] || { P1: 0, P1_HOLD: 0, P2: 0, P3: 0, NOT_BREATHING: 0, DEAD: 0, n: 0 }; sectors[s][r.category] = (sectors[s][r.category] || 0) + 1; sectors[s].n++; });
