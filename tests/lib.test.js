@@ -1374,6 +1374,17 @@ group('v0.11.0: demo incident', () => {
         const all = S(['P1', 'P3'], [true, true]);
         assert.strictEqual(all.top, 'P1'); assert.strictEqual(all.onScene, false);
     });
+    test('recorded in error: kept, but not counted; its number is free; a real copy from another phone brings it back', () => {
+        const v = { uid: 'v1', id: 'T1', category: 'P1', timestamp: 1000, voidedAt: 2000, voidedBy: 'A', _rev: 2 };
+        assert.strictEqual(lib.stageCounts([v, { uid: 'x', id: 'T2', category: 'P3' }]).field, 1);
+        assert.strictEqual(lib.debriefTimings([v]).count, 0);
+        const s = lib.sanitisePatientRecord(v);
+        assert.strictEqual(s.voidedAt, 2000); assert.strictEqual(s.voidedBy, 'A');
+        assert.ok(!('voidedAt' in lib.clonePatientRecord(lib.sanitisePatientRecord({ uid: 'x', id: 'T2', category: 'P3' }))));
+        assert.strictEqual(lib.matchIncomingRecord({ uid: 'n', id: 'T1' }, [v]).how, 'none');
+        const back = lib.mergePatientRecordsDetailed(v, { uid: 'v1', id: 'T1', category: 'P1', _rev: 1 }, { sender: 'B' });
+        assert.ok(!lib.isVoided(back.record)); assert.ok(back.changes.some(c => c.field === 'voidedAt'));
+    });
     console.log('\n' + (failed === 0 ? '✓' : '✗') + ` ${passed} passed, ${failed} failed`);
     process.exit(failed === 0 ? 0 : 1);
 })();

@@ -397,9 +397,12 @@ function hadMitt(r) { return r.tool === 'MITT' || (r.triageHistory || []).some(t
 function toolChip(r) { return hadMitt(r) ? '<span class="tool-chip mitt" title="Has had MITT (sort) triage">MITT</span>' : '<span class="tool-chip tst" title="TST sieve only: not yet triaged with MITT">TST only</span>'; }
 const byUid = (uid) => ((data && data.records) || []).find(r => r.uid === uid) || null;
 function stageTag(r) { const st = stage(r); const i = MITTLib.STAGE_INFO[st]; return `<span class="stage-tag ${st}">${esc(i.short)}</span>`; }
+// Records a phone has marked "recorded in error" are not casualties: out of every count, list, alert and the map.
+// They are still in the "All" table and its CSV, struck through, so the commander can see what happened.
+function liveRecords() { return ((data && data.records) || []).filter(r => !MITTLib.isVoided(r)); }
 function visibleRecords() {
-    const all = (data && data.records) || [];
-    if (stageFilter === 'all') return all;
+    if (stageFilter === 'all') return liveRecords().concat(((data && data.records) || []).filter(MITTLib.isVoided));
+    const all = liveRecords();
     if (stageFilter === 'scene') return all.filter(r => !r.evacuated);
     if (stageFilter === 'tst') return all.filter(r => !r.evacuated && !hadMitt(r));
     return all.filter(r => stage(r) === stageFilter);
@@ -413,7 +416,7 @@ function render(opts) {
     const now = Date.now();
     renderHeader();
     $('training-banner').classList.toggle('hidden', !data.training);
-    const all = data.records || [];
+    const all = liveRecords();
     const onScene = all.filter(r => !r.evacuated);
     const order = ['P1', 'P1_HOLD', 'P2', 'P3', 'NOT_BREATHING', 'DEAD'];
     $('counts').innerHTML = order.map(c => { const i = MITTLib.CATEGORY_INFO[c]; const here = onScene.filter(r => r.category === c); const n = here.length, t = all.filter(r => r.category === c).length, cc = here.filter(r => stage(r) === 'ccs').length; return `<div class="count" style="background:${i.colour};color:${i.text}"><div class="n">${n}</div><div class="l">${esc(i.short)}</div><div class="s">${n - cc} field • ${cc} CCS</div><div class="t">${t} in total</div></div>`; }).join('') +
@@ -501,6 +504,7 @@ function render(opts) {
         const grid = l && l.lat ? MITTLib.toOsGridRef(l.lat, l.lng) : null;
         const ints = Object.keys(r.interventions || {}).map(k => `${esc(k)} ${esc((r.interventions[k] && r.interventions[k].time) || '')}`.trim()).join(', ');
         const re = rs.state === 'na' ? '—' : rs.state === 'overdue' ? `<b style="color:#DA291C">${Math.round(rs.overdueMs / 60000) < 1 ? 'Due now' : `Overdue ${Math.round(rs.overdueMs / 60000)} min`}</b>` : rs.state === 'due-soon' ? `Due soon (${hm(rs.dueAt)})` : `Due ${hm(rs.dueAt)}`;
+        if (MITTLib.isVoided(r)) return `<tr class="pt voided" data-act="openPatient" data-uid="${esc(r.uid)}" tabindex="0"><td><span class="id">${esc(r.id)}</span></td><td>${cat(r.category)}</td><td colspan="4">Recorded in error: not counted. Marked by ${esc(r.voidedBy || r.triager || 'the phone')} at ${hm(r.voidedAt)}</td></tr>`;
         const fresh = !r.evacuated && (now - (r.updatedAt || r.reportedAt || 0)) < 90000;
         return `<tr class="pt ${r.evacuated ? 'evac' : ''}${rs.state === 'overdue' && !r.evacuated ? ' overdue' : ''}${fresh ? ' fresh' : ''}" data-act="openPatient" data-uid="${esc(r.uid)}" tabindex="0"><td><span class="id">${esc(r.id)}</span>${r.cardNo ? `<div><b>Card ${esc(r.cardNo)}</b></div>` : ''}<div class="muted">${hm(r.timestamp)}${r.highRisk ? ' • <span class="flag">HIGH RISK</span>' : ''}${r.evacuated ? ' • evacuated' + (r.evacDest ? ' to ' + esc(r.evacDest) : '') : ''}</div></td>` +
             `<td>${cat(r.category)}<div style="margin-top:4px">${toolChip(r)}</div></td><td>${stageTag(r)}${r.evacuated ? ` <b>${esc(r.evacDest || 'destination not recorded')}</b>${r.evacVehicle ? ' <span class="muted">' + esc(r.evacVehicle) + '</span>' : ''}` : r.atCcs && r.ccsAt ? ` <span class="muted">since ${hm(r.ccsAt)}</span>` : ''}<div>${esc(place(r) || '—')}</div>${grid ? `<div class="muted">${esc(grid)}${l.acc ? ' ±' + Math.round(l.acc) + ' m' : ''}</div>` : '<div class="muted">no position</div>'}</td>` +
@@ -511,7 +515,7 @@ function render(opts) {
     setText('list-note', `${vis.length} in this view${vis.length > shownRows.length ? `, first ${shownRows.length} shown` : ''}, priority first • tap a row for full details • highlighted = updated in the last 90 s`);
     if (openUid) renderPatient(byUid(openUid));
     renderLegend();
-    if (!sameData || !map) renderMap(vis);
+    if (!sameData || !map) renderMap(vis.filter(r => !MITTLib.isVoided(r)));
     else renderTeams(devs, now);   // nothing changed: only the triagers' "x min ago" labels move on
     detectAlerts(all, devs, now);
     renderMethane();
@@ -603,7 +607,7 @@ const DEFAULT_PROMPT_SECTORS = ['Casualty clearing station'];
 function policyNow() { return MITTLib.normalisePolicy((data && data.policy) || {}); }
 function sectorGroups() {
     const seen = {};
-    DEFAULT_PROMPT_SECTORS.concat((data.devices || []).map(d => d.sector), (data.records || []).filter(r => !r.evacuated).map(r => r.sector))
+    DEFAULT_PROMPT_SECTORS.concat((data.devices || []).map(d => d.sector), liveRecords().filter(r => !r.evacuated).map(r => r.sector))
         .forEach(x => { const t = String(x || '').trim(); if (t && !seen[t.toLowerCase()]) seen[t.toLowerCase()] = t; });
     return Object.keys(seen).sort().map(k => seen[k]);
 }
@@ -906,10 +910,10 @@ function renderMethane() {
 // ---------- Hospital board: who has gone where, against a capacity the control room types in ----------
 function capKey() { return 'mit_cmd_cap_' + ((data && data.code) || ''); }
 function loadCaps() { try { return JSON.parse(localStorage.getItem(capKey()) || '{}') || {}; } catch (e) { return {}; } }
-function setCap(h, v) { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} const c = loadCaps(); const n = parseInt(v, 10); if (isFinite(n) && n >= 0) c[h] = n; else delete c[h]; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals((data && data.records) || []); }
+function setCap(h, v) { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} const c = loadCaps(); const n = parseInt(v, 10); if (isFinite(n) && n >= 0) c[h] = n; else delete c[h]; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals(liveRecords()); }
 // Capacity boxes carry the hospital name in data-h (escaped); one listener on the board, so no script is ever built from a phone-supplied name.
 document.addEventListener('DOMContentLoaded', () => { $('hosp').addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('input[data-h]')) setCap(t.getAttribute('data-h'), t.value); }); });
-function addHospitalRow() { const sel = $('hosp-add'); const h = sel && sel.value; if (!h) return; const c = loadCaps(); if (c[h] === undefined) c[h] = 0; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals((data && data.records) || []); }
+function addHospitalRow() { const sel = $('hosp-add'); const h = sel && sel.value; if (!h) return; const c = loadCaps(); if (c[h] === undefined) c[h] = 0; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals(liveRecords()); }
 function renderHospitals(all) {
     // Polls redraw the board every 30 s; do not wipe a capacity someone is still typing.
     const ae = document.activeElement;
@@ -965,7 +969,7 @@ function renderTimeline(all) {
 // ---------- Printable summary: a record for the incident log and the debrief ----------
 function printSummary() {
     if (!data) return;
-    const all = data.records || [];
+    const all = liveRecords();
     const order = ['P1', 'P1_HOLD', 'P2', 'P3', 'NOT_BREATHING', 'DEAD'];
     const sc = MITTLib.stageCounts(all);
     const onScene = all.filter(r => !r.evacuated);
@@ -1028,7 +1032,7 @@ function renderActivity(all, now) {
 // One line the commander can read over the radio or paste into a log or message (v0.22.0).
 function sitrepText() {
     if (!data) return '';
-    const all = data.records || [];
+    const all = liveRecords();
     const on = all.filter(r => !r.evacuated);
     const n = (c) => on.filter(r => r.category === c).length;
     const sc = MITTLib.stageCounts(all);
@@ -1233,7 +1237,7 @@ function renderPatient(r) {
     const rs = MITTLib.reassessmentStatus(r, now, MITTLib.REASSESS_INTERVALS);
     const st = stage(r);
     setText('pt-id', r.id);
-    $('pt-chips').innerHTML = `${cat(r.category)} ${toolChip(r)} ${stageTag(r)}${r.highRisk ? ' <span class="cat-chip" style="background:#DA291C;color:#fff">HIGH RISK</span>' : ''}${r.timeDoubt ? ` <span class="cat-chip" style="background:#ED8B00;color:#000" title="${esc(Object.keys(r.timeDoubt).map(k => k + ': ' + (Number(r.timeDoubt[k]) ? new Date(Number(r.timeDoubt[k])).toISOString() : r.timeDoubt[k])).join('; '))}">⚠ The phone's clock was wrong: times shown are when the server received this casualty</span>` : ''}${rs.state === 'overdue' ? ` <span class="cat-chip" style="background:#DA291C;color:#fff">${Math.round(rs.overdueMs / 60000) < 1 ? 'Reassessment due now' : `Reassessment overdue ${Math.round(rs.overdueMs / 60000)} min`}</span>` : ''}`;
+    $('pt-chips').innerHTML = `${MITTLib.isVoided(r) ? '<span class="cat-chip" style="background:#212B32;color:#fff">RECORDED IN ERROR: not counted</span> ' : ''}${cat(r.category)} ${toolChip(r)} ${stageTag(r)}${r.highRisk ? ' <span class="cat-chip" style="background:#DA291C;color:#fff">HIGH RISK</span>' : ''}${r.timeDoubt ? ` <span class="cat-chip" style="background:#ED8B00;color:#000" title="${esc(Object.keys(r.timeDoubt).map(k => k + ': ' + (Number(r.timeDoubt[k]) ? new Date(Number(r.timeDoubt[k])).toISOString() : r.timeDoubt[k])).join('; '))}">⚠ The phone's clock was wrong: times shown are when the server received this casualty</span>` : ''}${rs.state === 'overdue' ? ` <span class="cat-chip" style="background:#DA291C;color:#fff">${Math.round(rs.overdueMs / 60000) < 1 ? 'Reassessment due now' : `Reassessment overdue ${Math.round(rs.overdueMs / 60000)} min`}</span>` : ''}`;
     const hist = (r.triageHistory || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const triage = `<ul class="tl">${hist.length ? hist.map(t => `<li><span class="t">${dhm(t.ts)}</span><span><b>${esc(t.tool || '')} ${esc(MITTLib.categoryShort(t.category))}</b> ${esc(t.reason || '')}${t.kind && t.kind !== 'triage' ? ` <span class="muted">(${esc(t.kind)})</span>` : ''}${t.by ? ` <span class="muted">by ${esc(t.by)}</span>` : ''}${t.action ? `<div class="muted">${esc(t.action)}</div>` : ''}</span></li>`).join('') : `<li><span class="t">${dhm(r.timestamp)}</span><span><b>${esc(r.tool || '')} ${esc(MITTLib.categoryShort(r.category))}</b> ${esc(r.reason || '')}</span></li>`}</ul>`;
     const ints = Object.keys(r.interventions || {});
@@ -1274,7 +1278,7 @@ function download(name, text, type) {
 function stamp() { return MITTLib.isoWithOffset(Date.now()).replace(/[:.]/g, '-'); }
 function exportFile(kind) {
     if (!data) return;
-    const recs = visibleRecords();
+    const recs = visibleRecords().filter(r => !MITTLib.isVoided(r));
     const opts = { name: `Major Incident Triage ${data.code} — casualties`, ccs: data.ccs };
     const text = kind === 'gpx' ? MITTLib.buildGpx(recs, opts) : kind === 'kml' ? MITTLib.buildKml(recs, opts) : MITTLib.buildGeoJson(recs, opts);
     download(`MITT_commander_${data.code}_${stamp()}.${kind}`, text, kind === 'gpx' ? 'application/gpx+xml' : kind === 'kml' ? 'application/vnd.google-earth.kml+xml' : 'application/geo+json');
@@ -1282,8 +1286,8 @@ function exportFile(kind) {
 function exportCsv() {
     if (!data) return;
     const c = MITTLib.csvCell;
-    const head = ['id', 'cardNo', 'category', 'tool', 'triaged', 'sector', 'landmark', 'floor', 'area', 'osGridRef', 'lat', 'lng', 'accuracyM', 'interventions', 'highRisk', 'evacuated', 'evacDest', 'triager', 'reportedBy', 'updated'];
-    const lines = [head.join(',')].concat(visibleRecords().map(r => { const l = loc(r) || {}; return [r.id, r.cardNo || '', r.category, r.tool, r.timestamp ? MITTLib.isoWithOffset(r.timestamp) : '', r.sector, r.landmark, r.floor, r.area, l.lat ? MITTLib.toOsGridRef(l.lat, l.lng) || '' : '', l.lat || '', l.lng || '', l.acc || '', Object.keys(r.interventions || {}).map(k => k + ' ' + ((r.interventions[k] || {}).time || '')).join('; '), r.highRisk ? 'yes' : '', r.evacuated ? 'yes' : '', r.evacDest, r.triager, r.reportedBy, r.updatedAt ? MITTLib.isoWithOffset(r.updatedAt) : ''].map(c).join(','); }));
+    const head = ['id', 'cardNo', 'category', 'tool', 'triaged', 'sector', 'landmark', 'floor', 'area', 'osGridRef', 'lat', 'lng', 'accuracyM', 'interventions', 'highRisk', 'evacuated', 'evacDest', 'triager', 'reportedBy', 'updated', 'recordedInError'];
+    const lines = [head.join(',')].concat(visibleRecords().map(r => { const l = loc(r) || {}; return [r.id, r.cardNo || '', r.category, r.tool, r.timestamp ? MITTLib.isoWithOffset(r.timestamp) : '', r.sector, r.landmark, r.floor, r.area, l.lat ? MITTLib.toOsGridRef(l.lat, l.lng) || '' : '', l.lat || '', l.lng || '', l.acc || '', Object.keys(r.interventions || {}).map(k => k + ' ' + ((r.interventions[k] || {}).time || '')).join('; '), r.highRisk ? 'yes' : '', r.evacuated ? 'yes' : '', r.evacDest, r.triager, r.reportedBy, r.updatedAt ? MITTLib.isoWithOffset(r.updatedAt) : '', r.voidedAt ? MITTLib.isoWithOffset(r.voidedAt) : ''].map(c).join(','); }));
     download(`MITT_commander_${data.code}_${stamp()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
 // ---------- Clicks, changes and keys: one listener each, no inline handlers ----------
@@ -1300,7 +1304,7 @@ const ACTIONS = {
     askAnswer: (t) => askAnswer(t.getAttribute('data-ok') === '1'),
     showTeamOnMap: (t) => showTeamOnMap(t.getAttribute('data-dev')),
     dismissAlert: (t) => dismissAlert(t.hasAttribute('data-id') ? Number(t.getAttribute('data-id')) : undefined),
-    toggleTimeline: () => { timelineAll = !timelineAll; renderTimeline((data && data.records) || []); },
+    toggleTimeline: () => { timelineAll = !timelineAll; renderTimeline(liveRecords()); },
     moreRows: () => { tableLimit += TABLE_STEP; render({ sameData: true }); },
     allRows: () => { tableLimit = Infinity; render({ sameData: true }); },
 };

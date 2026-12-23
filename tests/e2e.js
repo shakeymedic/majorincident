@@ -2319,7 +2319,9 @@ async function test(name, fn) {
         await K.evaluate(() => { clearAndRestart(); });   // reloads the page, so do not await its promise
         await page_visible(K, '#confirm-modal');
         assert.strictEqual(await K.evaluate(() => document.getElementById('confirm-ok').disabled), true, 'OK waits for CLEAR to be typed');
-        await Promise.all([K.waitForNavigation({ timeout: 20000 }), answerDialog(K, true, 'CLEAR')]);
+        await Promise.all([K.waitForEvent('download'), answerDialog(K, true, 'CLEAR')]);   // the record is saved first
+        await K.waitForFunction(() => /Can you see the saved file/.test(document.getElementById('confirm-title').textContent));
+        await Promise.all([K.waitForNavigation({ timeout: 20000 }), K.click('#confirm-ok')]);
         await K.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true, null, { timeout: 15000 });
         assert.deepStrictEqual(await K.evaluate(() => [incidentLog.length, triagerName, wipeHistory.length, auditLog.filter(a => a.action === 'DATA_WIPE').length]), [0, 'Medic K3', 1, 1]);
         // Reset the phone completely: nothing of the app remains in storage.
@@ -2822,6 +2824,120 @@ async function test(name, fn) {
         await S._ctx.close();
     });
     console.log('\ne2e: v0.28.0 committee review fixes');
+    await test('committee A: a record made in error leaves the counts, alerts and hand overs, stays on the phone, and can be put back', async () => {
+        const G = await device('Void');
+        await setup(G, 'Void');
+        await triage(G, 'TST', [true]);                        // P3
+        await G.waitForSelector('#result-screen.active');
+        await triage(G, 'TST', [false, true]);                 // P1
+        await G.waitForFunction(() => incidentLog.length === 2);
+        await G.evaluate(() => { voidRecord(); });
+        await answerDialog(G, true);
+        await G.waitForSelector('#void-card');
+        assert.deepStrictEqual(await G.evaluate(() => [incidentLog.length, liveRecords().length, categoryCounts(liveRecords()).P1.total, recordsForScope({ type: 'all' }).length, document.getElementById('btn-handover').disabled]), [2, 1, 0, 1, true]);
+        await G.evaluate(() => showLog());
+        assert.strictEqual(await G.evaluate(() => document.querySelectorAll('#log-body tr').length), 1);
+        await G.click('#log-void-note');
+        assert.strictEqual(await G.evaluate(() => document.querySelectorAll('#log-body tr.voided').length), 1);
+        await G.click('#log-body tr.voided');
+        await G.waitForSelector('#btn-unvoid');
+        await G.waitForTimeout(900);
+        await G.click('#btn-unvoid');
+        assert.strictEqual(await G.evaluate(() => liveRecords().length), 2);
+        assert.deepStrictEqual(await G.evaluate(() => auditLog.filter(a => /^RECORD_/.test(a.action)).map(a => a.action)), ['RECORD_VOIDED', 'RECORD_RESTORED']);
+        await G._ctx.close();
+    });
+    await test('committee A: "Worsened" tapped by mistake can be undone in full', async () => {
+        const G = await device('Worse');
+        await setup(G, 'Worse');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => submitReassessment('worsened'));
+        await G.waitForSelector('#btn-undo-worsened');
+        assert.strictEqual(await G.evaluate(() => patientAlerts(Date.now()).deteriorating.length), 1);
+        await G.click('#btn-undo-worsened');
+        assert.deepStrictEqual(await G.evaluate(() => { const a = patientAlerts(Date.now()), e = incidentLog[0]; return [a.deteriorating.length, a.overdue.length, e.reassessOutcome, pendingReTriageUid, 'worsenedPrev' in e]; }), [0, 0, '', null, false]);
+        await G._ctx.close();
+    });
+    await test('committee A: a hand over of many stays "not confirmed" until the receiver confirms; then the timers go with it', async () => {
+        const G = await device('BulkA'), H = await device('BulkB');
+        await setup(G, 'BulkA'); await setup(H, 'BulkB');
+        for (let i = 0; i < 6; i++) { await triage(G, 'TST', [false, true]); await G.waitForFunction(n => incidentLog.length === n, i + 1); }
+        await G.evaluate(() => { showScreen('home-screen'); openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        await page_visible(G, '#all-transfer-modal');
+        const texts = await G.evaluate(() => transferQrTexts());
+        assert.ok(texts.length > 1, 'needs several codes');
+        const id1 = await G.evaluate(() => _allTransfer.transferId);
+        // Part received, then the scanner is closed.
+        await H.evaluate(t => onScanSuccess(t), texts[0]);
+        await H.evaluate(() => { stopScanner(); });
+        assert.match(await H.textContent('#home-part-received'), new RegExp('1 of ' + texts.length));
+        // The sender closes: told it is not confirmed, and the home screen says so.
+        await G.evaluate(() => { askCloseAllTransfer(); });
+        await answerDialog(G, true);
+        await G.waitForFunction(() => document.getElementById('all-transfer-modal').style.display === 'none');
+        assert.match(await G.textContent('#home-alerts'), /6 hand overs not yet confirmed/);
+        // The same codes are shown again, so the receiver carries on where they were.
+        await G.evaluate(() => { openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        assert.strictEqual(await G.evaluate(() => _allTransfer.transferId), id1);
+        for (const t of texts.slice(1)) await H.evaluate(x => { _scanLastCode = null; return onScanSuccess(x); }, t);
+        await page_visible(H, '#bulk-receive-modal');
+        await H.evaluate(() => acceptBulkPreview());
+        const ack = await H.evaluate(() => document.getElementById('qr-modal').dataset.qrText);
+        await G.evaluate(a => { scanMode = 'TACK'; return onScanSuccess(a); }, ack);
+        await G.waitForFunction(() => incidentLog.every(e => e.handoverState === 'accepted'));
+        const later = await G.evaluate(() => { const a = patientAlerts(Date.now() + 60 * 60000); return [a.overdue.length, a.pending.length, categoryCounts(liveRecords()).P1.onScene, categoryCounts(liveRecords()).P1.total]; });
+        assert.deepStrictEqual(later, [0, 0, 0, 6]);
+        assert.strictEqual(await H.evaluate(() => patientAlerts(Date.now() + 60 * 60000).overdue.length), 6, 'the receiver has the timers');
+        await G.evaluate(() => { document.getElementById('ack-success-modal').style.display = 'none'; editEntry(0); });
+        assert.match(await G.textContent('#handed-card'), /Handed to BulkB/);
+        // Reassessed here after the hand over: their copy is out of date, and the timer is back.
+        await G.evaluate(() => submitReassessment('unchanged'));
+        assert.strictEqual(await G.evaluate(() => incidentLog[0].handoverState), 'accepted-outdated');
+        await G._ctx.close(); await H._ctx.close();
+    });
+    await test('committee A: Finish saves the archive before it offers to clear, and says what is still open', async () => {
+        const G = await device('Finish');
+        await setup(G, 'Finish');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForSelector('#result-screen.active');
+        await G.evaluate(() => { finishIncident(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-message'), /1 casualty is not marked as handed over or evacuated/);
+        const [dl] = await Promise.all([G.waitForEvent('download'), G.click('#confirm-ok')]);
+        assert.match(dl.suggestedFilename(), /archive/);
+        await G.waitForFunction(() => /Can you see/.test(document.getElementById('confirm-title').textContent));
+        await G.click('#confirm-ok');
+        await G.waitForFunction(() => /Clear this phone now/.test(document.getElementById('confirm-title').textContent));
+        assert.strictEqual(await G.evaluate(() => document.getElementById('confirm-ok').disabled), true);
+        await G.click('#confirm-cancel');
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 1);
+        await G._ctx.close();
+    });
+    await test('committee A: the commander screen leaves out a record made in error, and lists it struck through under All', async () => {
+        const G = await device('VoidCmd');
+        await setup(G, 'VoidCmd');
+        await triage(G, 'TST', [false, true]);
+        await G.waitForFunction(() => incidentLog.length === 1);
+        await triage(G, 'TST', [true]);
+        await G.waitForFunction(() => incidentLog.length === 2);
+        const recs = await G.evaluate(() => { incidentLog[0].voidedAt = Date.now(); incidentLog[0].voidedBy = 'VoidCmd'; return incidentLog.map(MITTLib.clonePatientRecord); });
+        const post = (m, p, pin, body, dk) => apiCore.handle(m, p, pin ? { 'x-incident-pin': pin, 'x-device-key': dk } : {}, JSON.stringify(body), '10.9.9.9');
+        const made = await post('POST', '/api/incident', '', { name: 'Void test', deviceId: 'AB12', keys: true }); assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const code = made.body.code, pin = made.body.pin;
+        const put = await post('PUT', `/api/incident/${code}/records`, pin, { deviceId: 'AB12', clientNow: Date.now(), triager: 'VoidCmd', app: '0.28.0', records: recs }, made.body.deviceKey);
+        assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+        const C = await G._ctx.newPage();
+        await C.goto(G.url().replace(/\/[^/]*$/, '/') + 'commander.html#' + code);
+        await C.fill('#in-code', code); await C.fill('#in-pin', pin);
+        await C.click('[data-act="signIn"]');
+        await C.waitForSelector('#rows tr.pt', { timeout: 15000 });
+        assert.strictEqual(await C.evaluate(() => document.querySelectorAll('#rows tr.pt').length), 1);
+        assert.match(await C.textContent('#counts'), /of 1 casualty recorded/);
+        await C.click('#stage-seg [data-stage="all"]');
+        assert.match(await C.textContent('#rows tr.voided'), /Recorded in error: not counted/);
+        await G._ctx.close();
+    });
     await test('v0.28.0: a double tap on "Next casualty" does not answer the next casualty\'s first question; YES works once the guard ends', async () => {
         const G = await device('Guard', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
         await setup(G, 'Guard');

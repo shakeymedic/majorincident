@@ -1029,7 +1029,7 @@ function createCore(opts) {
         const tag = str(body.tag, 80).trim().toUpperCase();
         if (!tag) return error(400, 'bad_request', 'tag is required.');
         const keys = entries(await store.list(`i/${code}/r/`)).map(e => e.key);
-        const records = (await getMany(store, keys)).filter(r => String(r.id || '').toUpperCase() === tag || String(r.cardNo || '').trim().toUpperCase() === tag);
+        const records = (await getMany(store, keys)).filter(r => !r.voidedAt).filter(r => String(r.id || '').toUpperCase() === tag || String(r.cardNo || '').trim().toUpperCase() === tag);
         records.sort((x, y) => (y.updatedAt || 0) - (x.updatedAt || 0));
         log('lookup', code, records.length);
         return reply(200, { ok: true, records: records.slice(0, MAX_LOOKUP_RESULTS) });

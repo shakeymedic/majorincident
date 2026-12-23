@@ -513,6 +513,11 @@
     /* Confirm-action modal sits on top of everything */
     #confirm-modal { z-index: 3500; }
     .qr-close-top { align-self:flex-end; width:auto; min-height:48px; padding:0.5rem 1rem; margin:-10px -10px 4px 0; font-size:1rem; }
+    #result-screen .btn:disabled { opacity:0.35; }
+    #all-transfer-nav .btn { flex:1 1 0; min-width:0; min-height:48px; padding:0.6rem 0.3rem; font-size:0.95rem; white-space:nowrap; }
+    .triage-tag.voided, tr.voided td:nth-child(2), tr.voided td:nth-child(3), tr.voided td:nth-child(4) { text-decoration: line-through; }
+    .triage-tag.voided { opacity: 0.55; }
+    tr.voided { opacity: 0.75; }
     .modal-actions.stay { position:sticky; bottom:-25px; background:var(--card-bg); padding:10px 0 25px; margin-bottom:-25px; z-index:1; box-shadow:0 -8px 8px -8px rgba(0,0,0,0.35); }
     .modal-box {
         background: var(--card-bg); padding: 25px; border-radius: 12px; width: 90%; max-width: 500px; color: var(--text-color);
@@ -1577,6 +1582,7 @@
         <!-- Its own line at the top, so a first-time user finds it without opening a section (Chrome test, 30 Oct 2026). -->
         <label class="setting-row settings-training"><span><strong>Training mode</strong><small>Practice patients, kept apart from real records</small></span><input type="checkbox" id="mode-training" onchange="toggleTrainingMode(this.checked)"></label>
         <!-- v0.24.0: resetting is one visible button, not a closed section at the bottom of the sheet. -->
+        <button type="button" class="menu-item" id="btn-open-finish" onclick="closeModesMenu(); finishIncident();"><b>🏁 Finish and save the record</b><span>End of the incident: save everything, then clear the phone if you want</span></button>
         <button type="button" class="menu-item settings-reset" id="btn-open-reset" onclick="closeModesMenu(); openResetMenu();"><b>🔄 Reset this phone</b><span>Clear the patients, or start again as new</span></button>
 
         <details class="menu-list settings-sec" open>
@@ -1702,19 +1708,21 @@
     <div class="modal-box" style="display:flex; flex-direction:column; align-items:center; max-width:640px; max-height:94vh; overflow-y:auto;">
         <h3 id="all-transfer-title" style="margin-top:0;">⇄ Hand over</h3>
         <p class="qr-meta" id="all-transfer-meta"></p>
-        <div id="all-transfer-qrcode" style="background:#fff; padding:16px; border-radius:10px;"></div>
-        <p id="all-transfer-desc" style="text-align:center;"></p>
+        <div id="all-transfer-qrcode" style="background:#fff; padding:8px; border-radius:10px;"></div>
         <div class="chunk-progress" aria-hidden="true"><div id="all-transfer-bar"></div></div>
         <p class="qr-meta" id="all-transfer-progress"></p>
-        <div class="modal-actions" style="width:100%;">
+        <div class="modal-actions" id="all-transfer-nav" style="width:100%; flex-wrap:nowrap;">
             <button class="btn btn-secondary" style="margin-bottom:0;" onclick="allTransferPrevChunk()">← Previous</button>
             <button class="btn btn-secondary" style="margin-bottom:0;" id="btn-auto-cycle" onclick="toggleAutoCycle()">▶ Auto-cycle</button>
             <button class="btn btn-secondary" style="margin-bottom:0;" onclick="allTransferNextChunk()">Next →</button>
         </div>
+        <p id="all-transfer-desc" style="text-align:center; margin-bottom:0;"></p>
         <div class="transfer-methods" style="width:100%; margin-top:10px;">
-            <button class="btn btn-primary" onclick="scanTransferAck()">📷 Scan receiver's confirmation QR</button>
             <button class="btn btn-secondary" onclick="exportAllPatientsFile()">Export transfer file instead</button>
-            <button class="btn btn-secondary" onclick="closeAllTransferModal()">Close</button>
+        </div>
+        <div class="modal-actions stay" style="width:100%;">
+            <button class="btn btn-primary" id="btn-scan-tack" style="flex:2; font-size:1.05rem; padding:0.9rem 0.6rem;" onclick="scanTransferAck()">📷 Scan their confirmation</button>
+            <button class="btn btn-secondary" id="btn-all-transfer-close" style="flex:1; font-size:1.05rem; padding:0.9rem 0.6rem;" onclick="askCloseAllTransfer()">Close</button>
         </div>
     </div>
 </div>
@@ -2055,6 +2063,7 @@
                     <button class="menu-item" onclick="openAllTransferFilePicker()"><b>Import a transfer file</b><span>Patients sent to you as a file</span></button>
                     <button class="menu-item nfc-only" style="display:none;" onclick="startNfcReceive()"><b>Read an NFC tag</b><span>Android Chrome only</span></button>
                     <button class="menu-item" onclick="openModesMenu()"><b>Settings</b><span>Your name and role, screen, incident code</span></button>
+                    <button class="menu-item" id="home-finish" onclick="finishIncident()"><b>🏁 Finish and save the record</b><span>End of the incident: save everything, then clear the phone if you want</span></button>
                     <button class="menu-item" id="home-reset" onclick="openResetMenu()"><b>🔄 Reset this phone</b><span>Clear the patients, or start again as new</span></button>
                 </div>
             </details>
@@ -2278,6 +2287,7 @@
                             <option value="P1_HOLD">P1 Hold (senior clinical decision)</option>
                         </select>
                     </div>
+                    <button type="button" class="btn btn-secondary" id="btn-void" style="margin-bottom:10px;" onclick="voidRecord()">Not a casualty? Mark as recorded in error</button>
                     <div class="rs-row rs-row3" id="sec-more" style="margin:0;">
                         <button class="btn btn-secondary rs-small" onclick="openTimelineForCurrent()">🕒 Timeline</button>
                         <button class="btn btn-secondary rs-small" onclick="printPatientLabel()">🖨 Print label</button>
@@ -2364,7 +2374,7 @@
                     <option value="">All categories</option>
                     <option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option>
                     <option value="NOT_BREATHING">Not Breathing</option><option value="DEAD">Dead</option><option value="P1_HOLD">P1 Hold</option>
-                    <option value="__onscene">On scene only</option><option value="__alerts">Needs attention</option>
+                    <option value="__onscene">On scene only</option><option value="__alerts">Needs attention</option><option value="__void">Recorded in error</option>
                 </select>
             </div>
             <div class="log-container">
@@ -2372,6 +2382,7 @@
                     <thead><tr><th>Time</th><th>ID</th><th>Cat</th><th>Reason</th><th>Location</th><th>Status &amp; details</th></tr></thead>
                     <tbody id="log-body"></tbody>
                 </table>
+                <button type="button" class="btn btn-secondary" id="log-void-note" style="display:none; margin:8px 0;" onclick="$('log-filter').value = '__void'; renderLogTable();"></button>
             </div>
             <div class="log-actions" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
                 <button class="btn btn-transfer-all" style="flex:2; padding:1rem; font-size:1rem;" onclick="openAllPatientsTransfer()">⇄ Hand over</button>
@@ -2728,10 +2739,14 @@
         const cur = currentEntry();
         if (cur && entry && cur.uid === entry.uid && $('result-screen').classList.contains('active')) renderResultScreen(cur, { keepDetailsOpen: true });
     }
+    // Records marked "recorded in error" stay on the phone and in the exports, but are not casualties.
+    function liveRecords() { return incidentLog.filter(e => !MITTLib.isVoided(e)); }
+    // Handed to another phone and confirmed by it: that person now has the reassessment timer, not this phone.
+    function isHandedOver(e) { return !!e && e.handoverState === 'accepted'; }
     function indexByUid(uid) { return incidentLog.findIndex(e => e.uid === uid); }
     function idPrefix() { return (TRAINING ? 'TRAIN-' : '') + (devicePrefix || deviceId); }
     function duplicateIdSet() {
-        const counts = {}; incidentLog.forEach(r => { counts[r.id] = (counts[r.id] || 0) + 1; });
+        const counts = {}; liveRecords().forEach(r => { counts[r.id] = (counts[r.id] || 0) + 1; });
         return new Set(Object.keys(counts).filter(k => counts[k] > 1));
     }
 
@@ -3207,7 +3222,7 @@
     function copyLocationFromPrevious() {
         const entry = currentEntry();
         if (!entry) return;
-        const others = incidentLog.filter(e => e.uid !== entry.uid && locationForEntry(e) && locationForEntry(e).lat)
+        const others = liveRecords().filter(e => e.uid !== entry.uid && locationForEntry(e) && locationForEntry(e).lat)
             .sort((a, b) => ((locationForEntry(b).timestamp || b.updatedAt || 0) - (locationForEntry(a).timestamp || a.updatedAt || 0)));
         if (!others.length) { showToast('No other patient has a position yet.'); return; }
         const src = others[0], loc = locationForEntry(src);
@@ -3652,7 +3667,7 @@
         const newId = String(newIdRaw || '').trim();
         if (!newId || newId === currentPatientId) return;
         if (newId.length > MITTLib.FIELD_INPUT_LIMITS.id) { showBlockingError('ID too long', `Patient IDs can be up to ${MITTLib.FIELD_INPUT_LIMITS.id} characters.`); return; }
-        const clash = incidentLog.find(e => e.id === newId && (!onResult || e.uid !== currentEntry().uid));
+        const clash = liveRecords().find(e => e.id === newId && (!onResult || e.uid !== currentEntry().uid));
         if (clash) { showBlockingError('ID already in use', `${newId} is already used by another patient (${catShort(clash.category)}, triaged ${fmtTime(clash.createdAt || clash.timestamp)}). Choose a different ID, or open that patient from the log.`); return; }
         const oldId = currentPatientId;
         currentPatientId = newId;
@@ -3777,7 +3792,7 @@
         const isLog = id === 'log-screen';
         dash.classList.toggle('log', isLog);   // the log shows on scene / total in the same compact strip
         $('evac-summary').style.display = isLog ? 'block' : 'none';
-        setText('dash-legend', isLog ? 'On scene / total' : 'Patients still on scene (totals in the Patient log)');
+        setText('dash-legend', isLog ? 'On scene / total' : 'On scene and not handed over (totals in the Patient log)');
         $('oh-primary').textContent = id === 'result-screen' ? 'Next casualty' : 'Triage';
         // A pending re-triage / correction never lingers: leaving the relevant screens cancels it.
         if (pendingReTriageUid && id !== 'home-screen' && id !== 'question-screen') pendingReTriageUid = null;
@@ -3820,7 +3835,7 @@
         if (!val) { showToast('Please enter an ID'); return; }
         $('manual-id-input').value = val;
         const squash = x => String(x || '').replace(/\s+/g, '').toUpperCase();
-        const existing = incidentLog.find(e => e.id === val) || incidentLog.find(e => squash(e.id) === squash(val));
+        const existing = liveRecords().find(e => e.id === val) || liveRecords().find(e => squash(e.id) === squash(val));
         if (existing) {
             const again = await inAppConfirm({ title: `${existing.id} already exists`, message: `This ID belongs to a patient already on this device (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME patient? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same patient — re-triage', cancelLabel: 'Different patient — re-enter ID' });
             if (!again) { $('manual-id-input').focus(); return; }
@@ -4062,6 +4077,7 @@
             }
             entry.triageHistory = (entry.triageHistory || []).concat([hist]);
             Object.assign(entry, { category, action, reason, tool: currentTool, time, timestamp: now, triager: triagerName });
+            delete entry.worsenedPrev; changedAfterHandover(entry);
             entry.lastReassessed = now; entry.reassessOutcome = kind === 'correction' ? 'triage corrected' : 're-triaged';
             const hadTod = entry.tod;
             entry.tod = MITTLib.todAfterChange(category, tod, entry.tod);
@@ -4186,7 +4202,7 @@
         const firstAt = entry.createdAt || entry.timestamp, lastAt = entry.timestamp || firstAt;
         setText('reassess-head', `${userRole === 'HCP' && entry.tool ? entry.tool + ' • ' : ''}${fmtTime(lastAt)}${firstAt && lastAt && fmtTime(firstAt) !== fmtTime(lastAt) ? ` (first ${fmtTime(firstAt)})` : ''}`);
         renderResultAlerts(entry);
-        $('btn-change-answer').style.display = (lastTriagePath && lastTriagePath.uid === entry.uid && lastTriagePath.path.length) ? 'block' : 'none';
+        $('btn-change-answer').style.display = (!MITTLib.isVoided(entry) && lastTriagePath && lastTriagePath.uid === entry.uid && lastTriagePath.path.length) ? 'block' : 'none';
         refreshCurrentPatientLocationStatus();
         applyP1HoldOption();
         $('p-cat-override').value = entry.category;
@@ -4228,6 +4244,19 @@
     function renderResultAlerts(entry) {
         const box = $('result-alerts');
         clearChildren(box);
+        const voided = MITTLib.isVoided(entry);
+        $('btn-void').style.display = voided ? 'none' : '';
+        $('result-tag').classList.toggle('voided', voided);
+        $('action-box').style.display = voided ? 'none' : ''; $('rs-tag').style.display = voided ? 'none' : '';
+        ['btn-handover', 'btn-reassess', 'btn-retriage'].forEach(id => { $(id).disabled = voided; });
+        if (voided) {
+            $('btn-change-answer').style.display = 'none'; $('btn-mitt-now').style.display = 'none';
+            box.appendChild(el('div', { className: 'alert-card', id: 'void-card' }, [el('h4', { text: 'Recorded in error: not a casualty' }), `Marked by ${entry.voidedBy || 'this phone'} at ${fmtTime(entry.voidedAt)}. It is kept as a record, but it is not in the counts, alerts, map or hand overs.`,
+                el('button', { type: 'button', className: 'btn btn-secondary', id: 'btn-unvoid', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Put this casualty back', onclick: unvoidRecord })]));
+            return;
+        }
+        if (entry.reassessOutcome === 'worsened' && entry.worsenedPrev) box.appendChild(el('div', { className: 'alert-card info', id: 'worsened-card' }, [el('h4', { text: 'Marked as worsened: re-triage needed' }), `Recorded at ${fmtTime(entry.lastReassessed)}.`,
+            el('button', { type: 'button', className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Tapped Worsened by mistake? Undo it', onclick: () => undoWorsened(entry.uid) })]));
         if (entry.category === 'NOT_BREATHING') {
             const card = el('div', { className: 'alert-card' }, [el('h4', { text: 'Needs healthcare reassessment' }), 'Triaged Not Breathing (TST). A healthcare responder must reassess as soon as possible and set the category (e.g. Dead or P1).']);
             if (userRole === 'HCP') card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Change category now', onclick: () => { openSection('sec-category', true); setTimeout(() => $('p-cat-override').focus(), 150); } }));
@@ -4245,9 +4274,64 @@
             box.appendChild(card);
         }
         if (entry.handoverState === 'pending' || entry.handoverState === 'accepted-outdated') {
-            box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: entry.handoverState === 'pending' ? 'Hand over not confirmed yet' : 'Receiver has an OLDER version' }), entry.handoverState === 'pending' ? 'QR shown but no acknowledgement scanned yet.' : 'Changes were made after the QR the receiver accepted. Show the QR again.']));
+            box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: entry.handoverState === 'pending' ? 'Hand over not confirmed yet' : 'Receiver has an OLDER version' }), entry.handoverState === 'pending' ? 'The code was shown, but this phone has not scanned their confirmation. They may not have this casualty.' : 'Changes were made after the QR the receiver accepted. Show the QR again.',
+                entry.handoverState === 'pending' ? el('button', { type: 'button', className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Not handing over: clear this', onclick: () => clearPendingHandovers([entry.uid]) }) : '']));
         }
+        if (isHandedOver(entry)) box.appendChild(el('div', { className: 'alert-card info', id: 'handed-card' }, [el('h4', { text: `Handed to ${entry.handoverTo || 'another phone'} at ${fmtTime(entry.handoverAt)}` }), 'They confirmed it, so the reassessment timer is with them, not this phone.']));
     }
+    // ---------- Recorded in error (a record that is not a casualty) ----------
+    async function voidRecord() {
+        const entry = currentEntry();
+        if (!entry || MITTLib.isVoided(entry)) return;
+        commitDirtyFields('Recorded in error');
+        const uid = entry.uid;
+        const ok = await inAppConfirm({ title: `Mark ${entry.id} as recorded in error?`, message: `Only if there is no such casualty: for example a wrong tap, or the same person recorded twice.\n\n${entry.id} (${catShort(entry.category)}) leaves the counts, alerts and map, here and on the commander screen. The record is kept, and you can put it back.\n\nIf the casualty is real but the category is wrong, cancel and use Re-triage or Change category.`, okLabel: 'Recorded in error', cancelLabel: 'Keep as a casualty', danger: true });
+        const e = currentEntry();
+        if (!ok || !e || e.uid !== uid) return;
+        e.voidedAt = Date.now(); e.voidedBy = triagerName;
+        touch(e, ['voidedAt']);
+        logAudit('RECORD_VOIDED', e.id, `Marked as recorded in error (was ${catShort(e.category)}); left out of counts and alerts, record kept`, Date.now(), { uid });
+        saveState(); updateDashboard(); closePatientMore();
+        renderResultScreen(e);
+        showToast(`${e.id} is out of the counts.`);
+    }
+    function unvoidRecord() {
+        const entry = currentEntry();
+        if (!entry || !MITTLib.isVoided(entry)) return;
+        delete entry.voidedAt; delete entry.voidedBy;
+        touch(entry, ['voidedAt']);
+        logAudit('RECORD_RESTORED', entry.id, `Put back as a casualty (${catShort(entry.category)})`, Date.now(), { uid: entry.uid });
+        saveState(); updateDashboard();
+        renderResultScreen(entry);
+        showToast(`${entry.id} is back in the counts.`);
+    }
+    // ---------- Hand overs shown but not confirmed ----------
+    function markHandoverPending(entry) {
+        if (entry.handoverState !== 'pending') entry.handoverPrev = { state: entry.handoverState || '', at: entry.handoverAt || null };
+        entry.handoverState = 'pending'; entry.handoverAt = Date.now();
+    }
+    // It is not going ahead: each record goes back to how it was before the code was shown.
+    function clearPendingHandovers(uids) {
+        const ids = [];
+        uids.forEach(u => {
+            const e = incidentLog[indexByUid(u)];
+            if (!e || e.handoverState !== 'pending') return;
+            const p = e.handoverPrev || {};
+            e.handoverState = p.state || ''; e.handoverAt = p.at || null; delete e.handoverPrev;
+            ids.push(e.id);
+        });
+        if (!ids.length) return;
+        logAudit('HANDOVER_CLEARED', '-', `Unconfirmed hand over cleared: ${ids.join(', ')}`, Date.now(), { uids });
+        saveState(); updateDashboard(); refreshIfShowing(currentEntry());
+        if ($('log-screen').classList.contains('active')) showLog();
+        showToast(`${ids.length} unconfirmed hand over${ids.length === 1 ? '' : 's'} cleared.`);
+    }
+    async function askClearPending(uids) {
+        const ok = await inAppConfirm({ title: 'Clear the unconfirmed hand overs?', message: `${uids.length} casualt${uids.length === 1 ? 'y goes' : 'ies go'} back to being this phone's. Do this only if the other phone did not take them.`, okLabel: 'Clear them', cancelLabel: 'Leave as they are' });
+        if (ok) clearPendingHandovers(uids);
+    }
+    // The receiver has the record as it was: once this phone reassesses or re-triages, their copy is out of date.
+    function changedAfterHandover(entry) { if (isHandedOver(entry)) entry.handoverState = 'accepted-outdated'; }
     function resolveImportConflicts(entry) {
         const open = (entry.importConflicts || []).filter(c => !c.resolved);
         open.forEach(c => { c.resolved = true; c.resolvedBy = triagerName; c.resolvedAt = Date.now(); });
@@ -4258,6 +4342,7 @@
     function updateReassessPill(entry) {
         const pill = $('reassess-state-pill');
         if (!pill) return;
+        if (isHandedOver(entry) || MITTLib.isVoided(entry)) { pill.className = 'reassess-pill na'; pill.textContent = ''; return; }
         const status = MITTLib.reassessmentStatus(entry, Date.now(), reassessIntervals);
         pill.className = 'reassess-pill ' + status.state;
         if (status.state === 'na') { pill.textContent = ''; return; }
@@ -4687,7 +4772,13 @@
         const old = currentEntry();
         if (!old) return;
         const updated = MITTLib.applyReassessment(old, outcome, Date.now());
-        if (outcome === 'worsened') updated.lastDeteriorationAt = Date.now();
+        delete updated.worsenedPrev;
+        if (outcome === 'worsened') {
+            // Kept so that one wrong tap can be taken back in full.
+            updated.worsenedPrev = { lastReassessed: old.lastReassessed || null, reassessOutcome: old.reassessOutcome || '', lastDeteriorationAt: old.lastDeteriorationAt || null };
+            updated.lastDeteriorationAt = Date.now();
+        }
+        changedAfterHandover(updated);
         touch(updated, ['lastReassessed']);
         incidentLog[currentLogIndex] = updated;
         logAudit('REASSESS', updated.id, `Outcome: ${outcome} (category ${catShort(updated.category)})`, Date.now(), { uid: updated.uid });
@@ -4711,6 +4802,20 @@
         }
         renderResultScreen(updated);
         showToast(`Reassessment recorded: ${outcome}`);
+    }
+
+    function undoWorsened(uid) {
+        const entry = incidentLog[indexByUid(uid)];
+        if (!entry || entry.reassessOutcome !== 'worsened' || !entry.worsenedPrev) return;
+        Object.assign(entry, entry.worsenedPrev);
+        delete entry.worsenedPrev;
+        touch(entry, ['lastReassessed']);
+        pendingReTriageUid = null;
+        logAudit('REASSESS_UNDONE', entry.id, '"Worsened" was tapped by mistake; reassessment put back as it was', Date.now(), { uid });
+        saveState(); updateDashboard();
+        currentLogIndex = indexByUid(uid); currentPatientId = entry.id;
+        renderResultScreen(entry, { reopened: true });
+        showToast(`Undone: ${entry.id} is not marked as worsened.`);
     }
 
     // ---------- Timeline ----------
@@ -4815,8 +4920,7 @@
         if (demoMode()) { try { const st = $('qr-steps'); st.parentNode.insertBefore($('btn-demo-ack'), st.nextSibling); } catch (e) {} }
         $('qr-modal').style.display = 'flex';
         entry.lastQr = { hash: wrapper.h, rv: wrapper.rv, at: Date.now(), content: qrContentHash(entry) };
-        entry.handoverState = 'pending';
-        entry.handoverAt = Date.now();
+        markHandoverPending(entry);
         logAudit('QR_GENERATED', entry.id, `Patient QR v${wrapper.v} rev ${wrapper.rv} hash ${wrapper.h} (${text.length} chars${text !== json ? ', compressed' : ''})`, Date.now(), { uid: entry.uid });
         saveState();
         $('qr-modal').dataset.handoverUid = entry.uid;
@@ -4966,6 +5070,7 @@
     }
     function stopScanner() {
         $('scanner-modal').style.display = 'none'; _safeCleanupScanner(); ocrStatus('');
+        if ($('home-screen').classList.contains('active')) renderHomeAlerts();   // a part-received hand over shows at once
         // Scanning a tag for a new patient and closing the scanner falls back to typing the number.
         if (scanMode === 'TAG' && _tagTarget === 'new' && !_tagDone) { scanMode = null; openManualId(); return; }
         if (scanMode === 'TAG' || scanMode === 'CARD') scanMode = null;
@@ -5062,7 +5167,7 @@
     function scanTagForNewPatient() { $('manual-id-modal').style.display = 'none'; _tagTarget = 'new'; _tagDone = false; scanMode = 'TAG'; startScanner(); }
     function scanTagForCurrent() { if (!currentEntry()) return; commitDirtyFields('Scan tag'); _tagTarget = 'current'; _tagDone = false; scanMode = 'TAG'; startScanner(); }
     function scanCardNumber() { if (!currentEntry()) return; commitDirtyFields('Scan card'); _tagTarget = 'card'; _tagDone = false; scanMode = 'CARD'; startScanner(); }
-    function findByTag(code) { return incidentLog.find(e => e.id === code || (e.cardNo && e.cardNo.toUpperCase() === code)) || null; }
+    function findByTag(code) { return liveRecords().find(e => e.id === code || (e.cardNo && e.cardNo.toUpperCase() === code)) || null; }
     async function handleTagScan(raw, how) {
         const code = cleanTagCode(raw);
         if (!code) { showToast('Nothing readable in that code'); return; }
@@ -5386,6 +5491,7 @@
             target = res.record;
             logAudit(mergeIntoUid ? 'DATA_IMPORT_MERGE_DUP' : 'DATA_IMPORT_MERGE', target.id, `Merged from ${sender} (incoming ${data.id} rev ${meta.recordVersion}, hash ${wrapper && wrapper.h || '-'}, match ${mergeIntoUid ? 'operator' : match.how})`, Date.now(), { uid: target.uid });
             auditMergeReport(target.id, target.uid, res, sender, mergeIntoUid ? 'operator' : match.how);
+            handedBack(target, sender);
             res.record.handoverLog = (local.handoverLog || []).concat([{ from: sender, at: Date.now(), by: triagerName, method: 'qr-merge' }]);
             refreshIfShowing(target);
             showToast(`Record updated: ${target.id}`);
@@ -5417,6 +5523,8 @@
         }
         showAckQR(target, wrapper && wrapper.h, meta.recordVersion, data.id);
     }
+    // A casualty this phone handed over has come back: the care, and the reassessment timer, are here again.
+    function handedBack(rec, sender) { if (/^accepted/.test(rec.handoverState || '')) { rec.handoverState = 'received'; rec.receivedFrom = sender; rec.receivedAt = Date.now(); } }
     let _dupCandidates = null;
     function openDupWarn(cands) {
         _dupCandidates = cands;
@@ -5511,9 +5619,9 @@
     function recordsForScope(scope) {
         scope = scope || { type: 'all' };
         if (scope.type === 'patient') return incidentLog.filter(e => e.uid === scope.uid);
-        if (scope.type === 'sector') return incidentLog.filter(e => (e.sector || '(no sector)') === scope.sector);
-        if (scope.type === 'onscene') return incidentLog.filter(e => !e.evacuated);
-        return incidentLog.slice();
+        if (scope.type === 'sector') return liveRecords().filter(e => (e.sector || '(no sector)') === scope.sector);
+        if (scope.type === 'onscene') return liveRecords().filter(e => !e.evacuated);
+        return liveRecords();
     }
     function scopeLabel(scope) {
         if (!scope || scope.type === 'all') return 'All patients';
@@ -5524,9 +5632,9 @@
     function populateScopeSelect(scope) {
         const sel = $('transfer-scope');
         clearChildren(sel);
-        const opts = [[{ type: 'all' }, `All patients (${incidentLog.length})`], [{ type: 'onscene' }, `On-scene only (${incidentLog.filter(e => !e.evacuated).length})`]];
+        const opts = [[{ type: 'all' }, `All patients (${liveRecords().length})`], [{ type: 'onscene' }, `On-scene only (${liveRecords().filter(e => !e.evacuated).length})`]];
         const sectors = {};
-        incidentLog.forEach(e => { const s = e.sector || '(no sector)'; sectors[s] = (sectors[s] || 0) + 1; });
+        liveRecords().forEach(e => { const s = e.sector || '(no sector)'; sectors[s] = (sectors[s] || 0) + 1; });
         Object.keys(sectors).sort().forEach(s => opts.push([{ type: 'sector', sector: s }, `Sector: ${s} (${sectors[s]})`]));
         if (scope && scope.type === 'patient') opts.unshift([scope, scopeLabel(scope)]);
         opts.forEach(([sc, label]) => sel.appendChild(el('option', { value: JSON.stringify(sc), text: label })));
@@ -5549,7 +5657,7 @@
     }
     function openAllPatientsTransfer(scope) {
         commitDirtyFields('Before transfer');
-        if (!incidentLog.length) { showToast('No patients to send.'); return; }
+        if (!liveRecords().length) { showToast('No patients to send.'); return; }
         _transferScope = (scope && scope.type) ? scope : { type: 'all' };
         populateScopeSelect(_transferScope);
         $('transfer-include-audit').checked = false;
@@ -5581,7 +5689,8 @@
         const includeAudit = $('transfer-include-audit').checked;
         const records = recordsForScope(scope);
         if (!records.length) { showBlockingError('Nothing to send', 'No patients match that choice.'); return null; }
-        const contentKey = MITTLib.fnv1a(MITTLib.canonicalJSON(records.map(MITTLib.clonePatientRecord))) + '|' + JSON.stringify(scope) + '|' + includeAudit + '|' + (includeAudit ? auditLog.length : 0);
+        // Showing the codes marks each record "not confirmed yet"; that must not count as a change to what is sent.
+        const contentKey = MITTLib.fnv1a(MITTLib.canonicalJSON(records.map(r => { const c = MITTLib.clonePatientRecord(r); delete c.handoverState; delete c.handoverAt; delete c.handoverPrev; return c; }))) + '|' + JSON.stringify(scope) + '|' + includeAudit + '|' + (includeAudit ? auditLog.length : 0);
         const opts = {
             ttlMs: QR_DEFAULT_TTL_MS, scope,
             auditLog: includeAudit ? auditLog : [],
@@ -5629,6 +5738,10 @@
         closeAllPreflightModal();
         renderAllTransferChunk();
         $('all-transfer-modal').style.display = 'flex';
+        // As for one patient: not handed over until the receiver's confirmation is scanned.
+        const sent = sentTransfers[t.transferId];
+        ((sent && sent.uids) || []).forEach(u => { const e = incidentLog[indexByUid(u)]; if (e) markHandoverPending(e); });
+        saveState();
     }
     function transferQrTexts() {
         if (!_allTransfer) return [];
@@ -5643,7 +5756,7 @@
         const n = _allTransfer.payload.n;
         setText('all-transfer-title', total === 1 ? 'Send patients' : `Send patients — QR ${idx} of ${total}`);
         setText('all-transfer-meta', `${scopeLabel(_allTransfer.payload.scope)} • ${n} record${n === 1 ? '' : 's'} • transfer ${_allTransfer.transferId}`);
-        setText('all-transfer-desc', (total === 1 ? '1. The receiver taps 📷 Receive and scans this code. ' : '1. The receiver taps 📷 Receive and keeps the camera on these codes (any order; repeats are ignored). ') + '2. They tap Accept and show you a confirmation code. 3. You tap "Scan receiver\'s confirmation" below.');
+        setText('all-transfer-desc', (total === 1 ? '1. The receiver taps 📷 Receive and scans this code. ' : '1. The receiver taps 📷 Receive and keeps the camera on these codes (any order; repeats are ignored). ') + '2. They tap Accept and show you a confirmation code. 3. You tap "Scan their confirmation" below.');
         setText('all-transfer-progress', total === 1 ? `Check code ${MITTLib.shortCodeFromHash(_allTransfer.payload.h)}` : `Part ${idx} of ${total} • check code ${MITTLib.shortCodeFromHash(_allTransfer.payload.h)}`);
         $('all-transfer-bar').style.width = `${Math.round(idx / total * 100)}%`;
         $('btn-auto-cycle').style.display = total > 1 ? '' : 'none';
@@ -5657,6 +5770,21 @@
         setText('btn-auto-cycle', '⏸ Stop');
     }
     function stopAutoCycle() { if (_autoCycleTimer) clearInterval(_autoCycleTimer); _autoCycleTimer = null; setText('btn-auto-cycle', '▶ Auto-cycle'); }
+    // Close button on the sender's codes: says so when nothing has been confirmed.
+    async function askCloseAllTransfer() {
+        const sent = _allTransfer && sentTransfers[_allTransfer.transferId];
+        const open = ((sent && sent.uids) || []).filter(u => { const e = incidentLog[indexByUid(u)]; return e && e.handoverState === 'pending'; });
+        if (open.length) {
+            stopAutoCycle();
+            const one = open.length === 1;
+            const ok = await inAppConfirm({ title: 'Not confirmed', message: `The other phone may NOT have ${one ? 'this casualty' : `these ${open.length} casualties`}. They have them only when their phone shows a confirmation code and you scan it.\n\nIf you close now, ${one ? 'it stays' : 'they stay'} marked "not confirmed yet" on this phone.`, okLabel: 'Close anyway', cancelLabel: 'Go back to the codes', danger: true });
+            if (!ok) return;
+        }
+        closeAllTransferModal();
+        if ($('home-screen').classList.contains('active')) renderHomeAlerts();
+        else if ($('log-screen').classList.contains('active')) showLog();
+        else refreshIfShowing(currentEntry());
+    }
     function closeAllTransferModal() { stopAutoCycle(); $('all-transfer-modal').style.display = 'none'; }
     function setupIosInstallBanner() {
         const b = $('ios-install-banner');
@@ -5737,6 +5865,19 @@
     let _allChunkStore = lsJSON('mit_chunk_store', null) || { transferId: null, payloadHash: null, totalChunks: 0, chunks: {} };
     function persistChunkStore() { try { localStorage.setItem(lsKey('mit_chunk_store'), JSON.stringify(_allChunkStore)); } catch (e) {} }
     function resetChunkStore() { _allChunkStore = { transferId: null, payloadHash: null, totalChunks: 0, chunks: {} }; persistChunkStore(); }
+    // Codes scanned from a hand over that was never finished (the scanner was closed, or the app reloaded).
+    function partReceived() {
+        const got = Object.keys(_allChunkStore.chunks || {}).length;
+        return _allChunkStore.transferId && got ? { got, total: _allChunkStore.totalChunks, sender: _allChunkStore.sender } : null;
+    }
+    async function forgetPartReceived() {
+        const p = partReceived();
+        if (!p) return;
+        const ok = await inAppConfirm({ title: 'Forget this hand over?', message: `The ${p.got} code${p.got === 1 ? '' : 's'} scanned so far ${p.got === 1 ? 'is' : 'are'} thrown away. To receive these casualties the sender has to show every code again.`, okLabel: 'Forget it', cancelLabel: 'Keep them', danger: true });
+        if (!ok) return;
+        logAudit('TRANSFER_RECEIVE_DROPPED', '-', `Part-received transfer ${_allChunkStore.transferId} dropped (${p.got} of ${p.total} parts)`, Date.now());
+        resetChunkStore(); renderHomeAlerts();
+    }
     function renderScanProgress() {
         const total = _allChunkStore.totalChunks || 0;
         const box = $('scan-progress');
@@ -5858,6 +5999,7 @@
                 auditMergeReport(rep.id, uid, { changes: rep.changes, conflicts: rep.conflicts }, sender, rep.how);
                 if (rec && before.get(uid) && MITTLib.categoryWorsened(before.get(uid), rec.category)) rec.lastDeteriorationAt = Date.now();
             } else logAudit(rep.action === 'imported-renamed' ? 'IMPORT_ID_COLLISION' : 'PATIENT_RECEIVED', rep.id, `From ${sender} (transfer ${r.meta.transferId || '-'})`, Date.now(), { uid });
+            if (rec) handedBack(rec, sender);
             if (rec) rec.handoverLog = (rec.handoverLog || []).concat([{ from: sender, at: Date.now(), by: triagerName, method: 'transfer', transferId: r.meta.transferId }]);
         });
         let auditAdded = 0;
@@ -5907,26 +6049,29 @@
     // ================= DASHBOARD, LOG, ALERTS =================
     function categoryCounts(records) {
         const c = {}; MITTLib.CATEGORIES.forEach(k => { c[k] = { onScene: 0, total: 0 }; });
-        records.forEach(e => { const k = c[e.category] ? e.category : null; if (!k) return; c[k].total++; if (!e.evacuated) c[k].onScene++; });
+        records.forEach(e => { const k = c[e.category] ? e.category : null; if (!k) return; c[k].total++; if (!e.evacuated && !isHandedOver(e)) c[k].onScene++; });
         return c;
     }
     function updateDashboard() {
-        const c = categoryCounts(incidentLog);
+        const live = liveRecords();
+        const c = categoryCounts(live);
         // Compact counters show the on-scene number; the Patient log view adds " / total".
         const setCount = (id, n) => { const e = $(id); clearChildren(e); e.appendChild(document.createTextNode(String(n.onScene))); e.appendChild(el('span', { className: 'dash-tot', text: ` / ${n.total}` })); };
         setCount('count-p1', c.P1); setCount('count-p2', c.P2); setCount('count-p3', c.P3);
         setCount('count-nb', c.NOT_BREATHING); setCount('count-dead', c.DEAD); setCount('count-hold', c.P1_HOLD);
         $('dash-hold').style.display = c.P1_HOLD.total ? '' : 'none';
-        const st = MITTLib.stageCounts(incidentLog);
-        setText('evac-summary', `Field: ${st.field} | CCS: ${st.ccs} | Evacuated: ${st.evacuated} | Total records: ${incidentLog.length}`);
+        const st = MITTLib.stageCounts(live);
+        const handed = live.filter(e => isHandedOver(e) && !e.evacuated).length, voided = incidentLog.length - live.length;
+        setText('evac-summary', `Field: ${st.field} | CCS: ${st.ccs} | Evacuated: ${st.evacuated}${handed ? ` | Handed over: ${handed}` : ''} | Total records: ${live.length}${voided ? ` (+${voided} recorded in error)` : ''}`);
     }
     function patientAlerts(now) {
         const dups = duplicateIdSet();
         const res = { overdue: [], dueSoon: [], hcp: [], deteriorating: [], conflicts: [], pending: [], outdated: [], dupIds: Array.from(dups) };
-        incidentLog.forEach(r => {
-            const s = MITTLib.reassessmentStatus(r, now, reassessIntervals);
+        liveRecords().forEach(r => {
+            const mine = !isHandedOver(r);   // a confirmed hand over takes the timer with it
+            const s = mine ? MITTLib.reassessmentStatus(r, now, reassessIntervals) : { state: 'na' };
             if (s.hcp) res.hcp.push(r); else if (s.state === 'overdue') res.overdue.push(r); else if (s.state === 'due-soon') res.dueSoon.push(r);
-            if (r.lastDeteriorationAt && now - r.lastDeteriorationAt < 30 * 60 * 1000) res.deteriorating.push(r);
+            if (mine && r.lastDeteriorationAt && now - r.lastDeteriorationAt < 30 * 60 * 1000) res.deteriorating.push(r);
             if ((r.importConflicts || []).some(c => !c.resolved)) res.conflicts.push(r);
             if (r.handoverState === 'pending') res.pending.push(r);
             if (r.handoverState === 'accepted-outdated') res.outdated.push(r);
@@ -5956,7 +6101,12 @@
             el('strong', { text: 'Tap START TRIAGE' }),
             ' and answer YES or NO. Then put the matching colour tag on the casualty: the app does not replace the paper tag.']));
         const rt = pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
-        if (rt > -1) box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: `Re-triaging ${incidentLog[rt].id} (currently ${catShort(incidentLog[rt].category)})` }), 'Choose TST or MITT below. The same record is updated.', el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Cancel re-triage', onclick: cancelReTriage })]));
+        if (rt > -1) box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: `Re-triaging ${incidentLog[rt].id} (currently ${catShort(incidentLog[rt].category)})` }), 'Choose TST or MITT below. The same record is updated.', el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Cancel re-triage', onclick: cancelReTriage }),
+            incidentLog[rt].worsenedPrev ? el('button', { type: 'button', className: 'btn btn-secondary', id: 'btn-undo-worsened', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Tapped Worsened by mistake? Undo it', onclick: () => undoWorsened(incidentLog[rt].uid) }) : '']));
+        const part = partReceived();
+        if (part) box.appendChild(el('div', { className: 'alert-card', id: 'home-part-received' }, [el('h4', { text: `Part-received hand over: ${part.got} of ${part.total} codes` }), `From ${part.sender || 'another phone'}. None of these casualties are on this phone yet.`,
+            el('button', { type: 'button', className: 'btn btn-primary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: '📷 Carry on scanning', onclick: scanPatientQR }),
+            el('button', { type: 'button', className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Forget it', onclick: forgetPartReceived })]));
         const mp = mittPromptCard();
         if (mp) box.appendChild(mp);
         if (typeof CMD !== 'undefined' && cmdActive() && CMD.lastError && CMD.dirty.size) box.appendChild(el('div', { className: 'alert-card', id: 'home-cmd-unsent', onclick: () => cmdPush(true) }, [el('strong', { text: `☁ ✗ ${CMD.dirty.size} casualt${CMD.dirty.size === 1 ? 'y' : 'ies'} not yet sent to the commander` }), ' (no signal). They are kept on this phone and sent as soon as signal returns. If it matters now, tell the commander by radio.', el('div', { className: 'qr-meta', style: 'text-align:left;', text: 'Tap to try again now' })]));
@@ -5984,7 +6134,9 @@
         const strip = $('alert-strip');
         clearChildren(strip);
         const parts = alertSummary(patientAlerts(Date.now()));
-        if (parts.length) strip.appendChild(el('div', { className: 'alert-card' }, [el('strong', { text: '⚠ Needs attention: ' }), parts.join(' • ')]));
+        const pend = patientAlerts(Date.now()).pending;
+        if (parts.length) strip.appendChild(el('div', { className: 'alert-card' }, [el('strong', { text: '⚠ Needs attention: ' }), parts.join(' • '),
+            pend.length ? el('button', { type: 'button', className: 'btn btn-secondary', id: 'btn-clear-pending', style: 'margin:8px 0 0 0; padding:0.7rem;', text: `Not handing over: clear the ${pend.length} unconfirmed`, onclick: () => askClearPending(pend.map(r => r.uid)) }) : '']));
         renderLogTable();
         showScreen('log-screen');
     }
@@ -5998,18 +6150,22 @@
         const alertUids = new Set([].concat(alerts.overdue, alerts.hcp, alerts.deteriorating, alerts.conflicts, alerts.pending, alerts.outdated).map(r => r.uid));
         const dups = new Set(alerts.dupIds);
         const rows = incidentLog.map((e, i) => ({ e, i })).filter(({ e }) => {
+            if (MITTLib.isVoided(e) !== (f === '__void')) return false;
             if (f === '__onscene' && e.evacuated) return false;
             if (f === '__alerts' && !alertUids.has(e.uid) && !dups.has(e.id)) return false;
             if (f && f.indexOf('__') !== 0 && e.category !== f) return false;
             if (!q) return true;
             return [e.id, e.triager, e.sector, e.landmark, e.area, e.notes, e.demos, e.allergies, e.hospitalId, e.evacDest, e.evacVehicle, catShort(e.category), e.reason].join(' ').toLowerCase().includes(q);
         }).sort((a, b) => (b.e.timestamp || 0) - (a.e.timestamp || 0));
+        renderVoidNote(f);
         if (!rows.length) { tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: incidentLog.length ? 'No patients match.' : 'No patients yet.' })])); return; }
         rows.forEach(({ e: row, i }) => {
             const tr = el('tr', { className: 'clickable-row', onclick: () => editEntryByUid(row.uid) });
             const tq = row.interventions && row.interventions['Tourniquet'];
-            const ra = MITTLib.reassessmentStatus(row, now, reassessIntervals);
-            if ((tq && tq.ts && now - tq.ts > 2 * 60 * 60 * 1000) || ra.state === 'overdue') tr.classList.add('critical-alert');
+            const voided = MITTLib.isVoided(row), handed = isHandedOver(row);
+            const ra = voided || handed ? { state: 'na' } : MITTLib.reassessmentStatus(row, now, reassessIntervals);
+            if (voided) tr.classList.add('voided');
+            else if ((tq && tq.ts && now - tq.ts > 2 * 60 * 60 * 1000) || ra.state === 'overdue') tr.classList.add('critical-alert');
             tr.appendChild(el('td', { text: fmtTime(row.createdAt || row.timestamp) }));
             const tdId = el('td', null, [el('strong', { text: row.id })]);
             if (dups.has(row.id)) tdId.appendChild(el('span', { className: 'id-badge', text: 'DUP ID' }));
@@ -6025,9 +6181,11 @@
                 const mins = Math.round((ra.dueAt - now) / 60000);
                 td.appendChild(el('span', { className: 'reassess-pill ' + ra.state, text: ra.hcp ? 'needs a clinician now' : ra.state === 'overdue' ? `overdue ${Math.abs(mins)} min` : ra.state === 'due-soon' ? `due in ${Math.max(0, mins)} min` : `next check in ${mins} min` }));
             }
-            if (row.category !== 'DEAD' && row.lastDeteriorationAt && now - row.lastDeteriorationAt < 30 * 60 * 1000) td.appendChild(el('span', { className: 'deteriorate-flag', text: 'DETERIORATING' }));
+            if (voided) td.appendChild(el('span', { className: 'reassess-pill overdue', text: `Recorded in error ${fmtTime(row.voidedAt)}` }));
+            if (cmdUnsent(row.uid)) td.appendChild(el('span', { className: 'reassess-pill overdue', text: 'Not sent to commander' }));
+            if (!voided && !handed && row.category !== 'DEAD' && row.lastDeteriorationAt && now - row.lastDeteriorationAt < 30 * 60 * 1000) td.appendChild(el('span', { className: 'deteriorate-flag', text: 'DETERIORATING' }));
             if ((row.importConflicts || []).some(c => !c.resolved)) td.appendChild(el('span', { className: 'deteriorate-flag', text: 'REVIEW' }));
-            const hs = { pending: ['due-soon', 'Not confirmed yet'], accepted: ['ok', 'Handover ✓'], 'accepted-outdated': ['overdue', 'Receiver has OLD version'], 'handed-over': ['ok', `Care → ${row.handoverTo || ''}`], received: ['ok', `From ${row.receivedFrom || 'other device'}`] }[row.handoverState];
+            const hs = { pending: ['due-soon', 'Not confirmed yet'], accepted: ['ok', `Handed to ${row.handoverTo || 'another phone'} ${fmtTime(row.handoverAt)}`], 'accepted-outdated': ['overdue', 'Receiver has OLD version'], 'handed-over': ['ok', `Care → ${row.handoverTo || ''}`], received: ['ok', `From ${row.receivedFrom || 'other device'}`] }[row.handoverState];
             if (hs) td.appendChild(el('span', { className: 'reassess-pill ' + hs[0], text: hs[1] }));
             if (row.highRisk) td.appendChild(el('strong', { style: 'color:red;', text: ' [HIGH RISK] ' }));
             const parts = [];
@@ -6042,6 +6200,13 @@
             tr.appendChild(td);
             tbody.appendChild(tr);
         });
+    }
+    // The default list leaves out records made in error; this line says so and opens them.
+    function renderVoidNote(f) {
+        const n = incidentLog.length - liveRecords().length;
+        const b = $('log-void-note');
+        b.style.display = n && !f ? '' : 'none';
+        b.textContent = `${n} recorded in error, not in this list. Show`;
     }
     function editEntry(index) {
         if (!incidentLog[index]) return;
@@ -6061,7 +6226,7 @@
         let csv = '';
         let name;
         if (type === 'SNAPSHOT') {
-            const cols = ['Patient_ID', 'Record_UID', 'Incident_Code', 'Created_ISO', 'Created_By', 'Created_On_Device', 'Last_Triage_ISO', 'Tool', 'Category', 'Category_Label', 'Reason', 'Action', 'Last_Triager', 'Triage_History', 'Time_Of_Death', 'Sector', 'Landmark', 'Floor', 'Area', 'Location_Confidence', 'Lat', 'Lng', 'GPS_Accuracy_m', 'Location_Timestamp_ISO', 'Location_History_Count', 'Hospital_ID', 'Age_Sex', 'Allergies', 'Clinical_Notes', 'Interventions', 'Injuries', 'High_Risk', 'Evacuated', 'Destination', 'Vehicle', 'Handover_State', 'Handover_To', 'Handover_At_ISO', 'Received_From', 'Last_Reassessed_ISO', 'Reassess_Outcome', 'Open_Import_Differences', 'Duplicate_ID_Warning', 'Last_Updated_ISO', 'Export_Device', 'Exported_ISO'];
+            const cols = ['Patient_ID', 'Record_UID', 'Incident_Code', 'Created_ISO', 'Created_By', 'Created_On_Device', 'Last_Triage_ISO', 'Tool', 'Category', 'Category_Label', 'Reason', 'Action', 'Last_Triager', 'Triage_History', 'Time_Of_Death', 'Sector', 'Landmark', 'Floor', 'Area', 'Location_Confidence', 'Lat', 'Lng', 'GPS_Accuracy_m', 'Location_Timestamp_ISO', 'Location_History_Count', 'Hospital_ID', 'Age_Sex', 'Allergies', 'Clinical_Notes', 'Interventions', 'Injuries', 'High_Risk', 'Evacuated', 'Destination', 'Vehicle', 'Handover_State', 'Handover_To', 'Handover_At_ISO', 'Received_From', 'Last_Reassessed_ISO', 'Reassess_Outcome', 'Open_Import_Differences', 'Duplicate_ID_Warning', 'Recorded_In_Error_ISO', 'Recorded_In_Error_By', 'Last_Updated_ISO', 'Export_Device', 'Exported_ISO'];
             csv += cols.join(',') + '\n';
             const dups = duplicateIdSet();
             const exportedAt = iso(Date.now());
@@ -6070,7 +6235,7 @@
                 const th = (r.triageHistory || []).map(t => `${iso(t.ts)} ${t.kind || 'triage'} ${catShort(t.category)} (${t.reason || ''}) by ${t.by || '?'}`).join(' | ');
                 const ints = Object.entries(r.interventions || {}).map(([k, v]) => `${k} @ ${v && v.ts ? iso(v.ts) : (v && v.time) || '?'}${v && v.by ? ' by ' + v.by : ''}`).join('; ');
                 const conflicts = (r.importConflicts || []).filter(c => !c.resolved).map(c => `${c.field}: local ${c.local} / incoming ${c.incoming} from ${c.from}`).join('; ');
-                const vals = [r.id, r.uid, r.incidentCode, iso(r.createdAt || r.timestamp), r.createdBy || r.triager, r.deviceId, iso(r.timestamp), r.tool, r.category, catLabel(r.category), r.reason, r.action, r.triager, th, r.tod, r.sector, r.landmark, r.floor, r.area, r.locationConfidence, loc.lat, loc.lng, loc.acc, iso(loc.timestamp), (r.locationHistory || []).length, r.hospitalId, r.demos, r.allergies, r.notes, ints, MITTLib.injuriesToText(r.injuries || []), r.highRisk ? 'YES' : 'NO', r.evacuated ? 'YES' : 'NO', r.evacDest, r.evacVehicle, r.handoverState, r.handoverTo, iso(r.handoverAt), r.receivedFrom, iso(r.lastReassessed), r.reassessOutcome, conflicts, dups.has(r.id) ? 'YES' : '', iso(r.updatedAt), deviceId, exportedAt];
+                const vals = [r.id, r.uid, r.incidentCode, iso(r.createdAt || r.timestamp), r.createdBy || r.triager, r.deviceId, iso(r.timestamp), r.tool, r.category, catLabel(r.category), r.reason, r.action, r.triager, th, r.tod, r.sector, r.landmark, r.floor, r.area, r.locationConfidence, loc.lat, loc.lng, loc.acc, iso(loc.timestamp), (r.locationHistory || []).length, r.hospitalId, r.demos, r.allergies, r.notes, ints, MITTLib.injuriesToText(r.injuries || []), r.highRisk ? 'YES' : 'NO', r.evacuated ? 'YES' : 'NO', r.evacDest, r.evacVehicle, r.handoverState, r.handoverTo, iso(r.handoverAt), r.receivedFrom, iso(r.lastReassessed), r.reassessOutcome, conflicts, !r.voidedAt && dups.has(r.id) ? 'YES' : '', r.voidedAt ? iso(r.voidedAt) : '', r.voidedBy, iso(r.updatedAt), deviceId, exportedAt];
                 csv += vals.map(C).join(',') + '\n';
             });
             name = `${filePrefix()}casualty_register_${deviceId}_${stamp()}.csv`;
@@ -6130,6 +6295,38 @@
             ? `All ${v.count} entries on this device verify (hash chain unbroken).\n\nHead hash (write this down or photograph it — it lets anyone later prove the trail has not been altered):\n${v.headHash}\n\nImported rows from other devices: ${importedAudit.length}.`
             : `Verification failed at entry ${v.brokenAt + 1} (${v.reason}). Entries after this point cannot be trusted as unaltered. Export the archive and report this.`, okLabel: 'OK', alertOnly: true, danger: !v.ok });
     }
+    // What is still open on this phone, for the end-of-incident question.
+    function openItemsText() {
+        const live = liveRecords();
+        const here = live.filter(e => !e.evacuated && !isHandedOver(e) && e.category !== 'DEAD').length;
+        const pending = live.filter(e => e.handoverState === 'pending').length;
+        const unsent = (typeof CMD !== 'undefined' && cmdActive() && CMD.dirty && CMD.dirty.size) || 0;
+        const out = [];
+        if (unsent) out.push(`⚠ ${unsent} casualt${unsent === 1 ? 'y has' : 'ies have'} NOT reached the commander yet.`);
+        if (pending) out.push(`⚠ ${pending} hand over${pending === 1 ? ' is' : 's are'} not confirmed yet.`);
+        if (here) out.push(`${here} casualt${here === 1 ? 'y is' : 'ies are'} not marked as handed over or evacuated.`);
+        return out.join('\n');
+    }
+    // Saves the archive, then asks the user to look for the file. Its SHA-256, or '' if they cannot see it.
+    async function saveArchiveAndCheck() {
+        const digest = downloadArchive();
+        const saved = await inAppConfirm({ title: 'Can you see the saved file?', message: `It is in Downloads, or wherever you chose in the share sheet. Its name starts "${filePrefix()}archive".\n\nOn some phones saving can fail without a message. Only go on if you can see the file.`, okLabel: 'Yes, I can see it', cancelLabel: 'No, keep everything' });
+        return saved ? digest : '';
+    }
+    // End of the incident: save first, then offer to clear. Nothing goes without its own yes.
+    async function finishIncident() {
+        try { commitDirtyFields('Finish'); } catch (e) {}
+        const n = incidentLog.length;
+        if (!n) { showToast('There are no patients on this phone to save.'); return; }
+        const open = openItemsText();
+        const ok = await inAppConfirm({ title: 'Finish and save the record?', message: `${open ? open + '\n\n' : ''}This saves one file with all ${n} ${TRAINING ? 'practice ' : ''}record${n === 1 ? '' : 's'} and the audit trail, for the debrief or an inquiry. Nothing is deleted.`, okLabel: 'Save the record', cancelLabel: 'Not yet' });
+        if (!ok) return;
+        const digest = await saveArchiveAndCheck();
+        if (!digest) { showToast('Nothing was deleted. Try again, or use Patient log → Records & exports.', { long: true }); return; }
+        const clear = await inAppConfirm(Object.assign({ title: 'Record saved. Clear this phone now?', message: `Clearing removes the ${n} record${n === 1 ? '' : 's'}, the audit trail and METHANE reports from this phone${cmdActive() ? ', and stops live sharing from it' : ''}. Your name, role and settings stay.${TRAINING ? '' : '\n\nType CLEAR to clear, or keep them for now.'}`, okLabel: 'Clear this phone', cancelLabel: 'Keep them on this phone', danger: true }, TRAINING ? {} : { requireText: 'CLEAR' }));
+        if (!clear) { showToast('Record saved. The patients are still on this phone.', { long: true }); return; }
+        await wipeIncidentData('Finished and cleared', digest);
+    }
     async function clearAllData() {
         commitDirtyFields('Reset');
         const ok1 = await inAppConfirm({ title: 'Close / reset incident', message: 'This removes all patients from this device. First you must save a full incident archive (records + tamper-evident audit trail).', okLabel: 'Save archive and continue', danger: true });
@@ -6158,7 +6355,8 @@
         try { sessionStorage.removeItem('mit_cmd_link_dismissed'); } catch (e) {}
         location.reload();
     }
-    // "Clear everything and start again": one step, no archive demanded. Real-use phones with records type CLEAR first.
+    // "Clear everything and start again". Practice data goes in one step; on a real-use phone with records CLEAR is
+    // typed, then the archive is saved and checked, as "Delete all casualties" does.
     async function clearAndRestart() {
         try { commitDirtyFields('Clear'); } catch (e) {}
         const n = incidentLog.length;
@@ -6166,10 +6364,12 @@
         const unsent = (typeof CMD !== 'undefined' && cmdActive() && CMD.dirty && CMD.dirty.size) || 0;
         const unsentWarn = unsent ? `⚠ ${unsent} casualt${unsent === 1 ? 'y has' : 'ies have'} NOT reached the commander yet and will be lost.\n\n` : '';
         const ok = await inAppConfirm(real
-            ? { title: 'Clear everything and start again?', message: `${unsentWarn}Removes all ${n} patient record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nIf this was a real incident, save the archive first (Patient log → Records & exports). Type CLEAR to go ahead.`, okLabel: 'Clear everything', danger: true, requireText: 'CLEAR' }
+            ? { title: 'Clear everything and start again?', message: `${unsentWarn}Removes all ${n} patient record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nThe record is saved to a file first, so nothing is lost for the debrief. Type CLEAR to go ahead.`, okLabel: 'Save, then clear', danger: true, requireText: 'CLEAR' }
             : { title: 'Clear everything and start again?', message: n ? `${unsentWarn}Removes all ${n} ${TRAINING ? 'practice ' : ''}patient record(s) from this phone and starts fresh. Your name, role and settings stay.` : 'Starts fresh on this phone. Your name, role and settings stay.', okLabel: 'Clear and restart', danger: true });
         if (!ok) return;
-        await wipeIncidentData('Cleared to start again');
+        let digest = '';
+        if (real) { digest = await saveArchiveAndCheck(); if (!digest) { showToast('Not cleared. Everything is still on this phone.', { long: true }); return; } }
+        await wipeIncidentData('Cleared to start again', digest);
     }
     // v0.24.0: "Reset this phone" (top of Settings, and the home "More" list) opens one sheet with every way of clearing.
     function openResetMenu() {
@@ -6213,8 +6413,9 @@
         const what = 'Everything goes: every patient (real and practice), your name, role and settings, and the app files stored on the phone. The app then opens as if newly installed. It needs signal once to load again.';
         const ok = await inAppConfirm(real === 0
             ? { title: 'Reset everything?', message: what + '\n\nThere are no real patient records on this phone.', okLabel: 'Reset everything', danger: true }
-            : { title: 'Reset everything?', message: what + '\n\n' + (real > 0 ? `This phone holds ${real} real patient record${real === 1 ? '' : 's'}. If this was a real incident, save the archive first (Patient log → Records & exports).` : 'This phone may hold real patient records.') + ' Type RESET to go ahead.', okLabel: 'Reset everything', danger: true, requireText: 'RESET' });
+            : { title: 'Reset everything?', message: what + '\n\n' + (real > 0 ? `This phone holds ${real} real patient record${real === 1 ? '' : 's'}. ${TRAINING ? 'If they are from a real incident, turn training mode off and save them first.' : 'They are saved to a file first.'}` : 'This phone may hold real patient records.') + ' Type RESET to go ahead.', okLabel: 'Reset everything', danger: true, requireText: 'RESET' });
         if (!ok) return;
+        if (!TRAINING && incidentLog.length && !(await saveArchiveAndCheck())) { showToast('Not reset. Everything is still on this phone.', { long: true }); return; }
         _wiped = true;
         if (cmdActive()) cmdStopLocal('Stopped: phone reset');
         try { if (db) db.close(); } catch (e) {}
@@ -6245,8 +6446,8 @@
         showScreen('methane-history-screen');
     }
     function autoFillCasualties() {
-        const c = categoryCounts(incidentLog);
-        $('m-num').value = `Total: ${incidentLog.length} (P1 ${c.P1.total}, P2 ${c.P2.total}, P3 ${c.P3.total}, Not Breathing ${c.NOT_BREATHING.total}, Dead ${c.DEAD.total}${c.P1_HOLD.total ? ', P1 Hold ' + c.P1_HOLD.total : ''}) as at ${fmtTime(Date.now())} on this device`;
+        const c = categoryCounts(liveRecords());
+        $('m-num').value = `Total: ${liveRecords().length} (P1 ${c.P1.total}, P2 ${c.P2.total}, P3 ${c.P3.total}, Not Breathing ${c.NOT_BREATHING.total}, Dead ${c.DEAD.total}${c.P1_HOLD.total ? ', P1 Hold ' + c.P1_HOLD.total : ''}) as at ${fmtTime(Date.now())} on this device`;
     }
     // ---------- Rough count before triage ----------
     let _tallyLast = [];
@@ -6306,7 +6507,7 @@
     let _mapFilter = 'onscene';
     let _mapCircles = null;        // accuracy circles (not clustered)
     let _mapTilesFailed = false;
-    function mapRecords() { return incidentLog.filter(e => _mapFilter === 'all' || !e.evacuated); }
+    function mapRecords() { return liveRecords().filter(e => _mapFilter === 'all' || !e.evacuated); }
     function mapPointsFor(records) { return MITTLib.locationPoints(records); }
     function ensureMap() {
         if (typeof L === 'undefined') return false;
@@ -6381,8 +6582,8 @@
         updateMapUserMarker();
         renderMapLegend(records, pts);
         renderMapList();
-        setText('map-n-onscene', String(incidentLog.filter(e => !e.evacuated).length));
-        setText('map-n-all', String(incidentLog.length));
+        setText('map-n-onscene', String(liveRecords().filter(e => !e.evacuated).length));
+        setText('map-n-all', String(liveRecords().length));
         $('map-chip-onscene').classList.toggle('on', _mapFilter === 'onscene');
         $('map-chip-all').classList.toggle('on', _mapFilter === 'all');
     }
@@ -6837,6 +7038,8 @@
         Object.keys(CMD.seen).forEach(u => { if (!live.has(u)) delete CMD.seen[u]; });
         if (changed) { cmdSchedule(CMD_PUSH_DEBOUNCE_MS); cmdRenderStatus(); }
     }
+    // Changed on this phone and known not to have got through (no signal, an error, or the incident is full).
+    function cmdUnsent(uid) { return cmdActive() && (CMD.full.has(uid) || (!!CMD.lastError && CMD.dirty.has(uid))); }
     function cmdQueueAll() { CMD.seen = {}; cmdScanChanges(); incidentLog.forEach(e => { if (e && e.uid && !cmdHeld(e.uid)) CMD.dirty.add(e.uid); }); }
     // Casualties the user chose NOT to send to this incident (older ones already on the phone when it linked).
     function cmdHeld(uid) { return !!(CMD.cfg && Array.isArray(CMD.cfg.skip) && CMD.cfg.skip.indexOf(uid) > -1); }
