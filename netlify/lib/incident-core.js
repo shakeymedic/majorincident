@@ -439,7 +439,7 @@ function createCore(opts) {
         if (mem && (!made || mem.count > (made.count || 0))) made = mem;
         if (made && now() - (made.since || 0) > CREATE_WINDOW_MS) made = null;
         // Counted in memory before anything else is awaited, so requests sent together cannot all slip under the limit.
-        if (made && made.count >= CREATE_MAX) return error(429, 'rate_limited', 'Too many incidents started from here in the last hour. Try again later.');
+        if (made && made.count >= CREATE_MAX) return error(429, 'rate_limited', `Too many incidents started from here in the last hour. Try again in about ${Math.max(1, Math.ceil(((made.since || 0) + CREATE_WINDOW_MS - now()) / 60000))} minutes, or ask someone on a different connection (for example mobile data instead of this Wi-Fi) to start it.`);
         const nextMade = made ? { count: made.count + 1, since: made.since } : { count: 1, since: now() };
         creates.set(ck, nextMade);
         try { await store.set(ck, nextMade); } catch (e) {}
@@ -668,6 +668,11 @@ function createCore(opts) {
         if (body.sectorBy === 'commander' || body.sectorBy === 'phone') dev.sectorBy = body.sectorBy;
         // The commander's assignment this phone has taken (its `at`), so the screen can show one still waiting.
         if (num(body.jobAt) !== null) dev.jobAt = num(body.jobAt);
+        // What the person has seen and what the phone holds, so a decision can say how many phones have it: the job they
+        // tapped "OK, got it" on, the version of the decisions on the phone, and which tool its main button is set to.
+        if (num(body.jobSeen) !== null) dev.jobSeen = num(body.jobSeen);
+        if (num(body.policyAt) !== null) dev.policyAt = num(body.policyAt);
+        if (body.toolMode === 'TST' || body.toolMode === 'MITT') dev.toolMode = body.toolMode;
         if (body.userRole === 'HCP' || body.userRole === 'NON_HCP') dev.userRole = body.userRole;
         // The incident commander's own phone: labelled as such on the commander screen and not counted as a clinician.
         if (body.commander === true) dev.commander = true; else if (body.commander === false) delete dev.commander;

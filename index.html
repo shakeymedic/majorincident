@@ -871,7 +871,7 @@
     body.from-log #result-screen { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
     body.one-hand #log-nav { position:static; box-shadow:none; padding:0; margin-bottom:10px; } body.demo-story #log-nav { bottom: var(--dbar); }
     body.from-log #log-nav { display:flex; }
-    body.from-log .btn-next { display:none; }
+    body.from-log .btn-next, body.from-log #result-screen.active .rs-next-bar { display:none; }
     #result-screen.reopened #log-nav { order: 0; }
     @media (max-width: 640px) {
         #log-table td .loc-grid, #log-table td.loc-only-grid { display:none; }
@@ -1283,6 +1283,7 @@
     .join-box { max-width: 440px; max-height: 94vh; overflow-y: auto; padding-top: 14px; padding-bottom: 12px; }
     .join-box .input-group { margin-bottom: 8px; }
     .join-box .btn { margin-bottom: 8px; }
+    .join-codes { align-items: end; }
     .join-codes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
     .join-codes input { font-family: ui-monospace, Menlo, monospace; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; padding-left: 4px; padding-right: 4px; }
     .join-codes input::placeholder { font-family: inherit; font-size: 0.85rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
@@ -1300,6 +1301,10 @@
     #intro-screen .intro-incident span { display: block; font-size: 0.8rem; font-weight: normal; }
     body.night-mode #intro-screen .intro-incident { background: transparent; color: #fff; border-color: #8fb4e8; }
     @media (max-height: 700px) { #intro-screen .intro-incident span { display: none; } #intro-screen .intro-incident { min-height: 52px; } }
+    @media (max-width: 380px) { .modal-box .cmd-codes { grid-template-columns: 1fr; } }
+    .cmd-codes > div + div { border-left: 2px solid rgba(0,0,0,0.15); }
+    @media (max-width: 380px) { .cmd-codes > div + div { border-left: 0; border-top: 2px solid rgba(0,0,0,0.15); padding-top: 6px; } }
+    .menu-item.end-incident { border: 2px solid var(--nhs-red); margin-top: 24px; } .menu-item.end-incident b { color: var(--nhs-red); } body.night-mode .menu-item.end-incident b { color: #ff9c94; }
     .cmd-codes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 8px; }
     .cmd-big { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.12em; font-family: ui-monospace, Menlo, monospace; }
     .intro-step-label { font-weight: 800; }
@@ -1582,11 +1587,12 @@
         </div>
         <a id="cmd-open-btn" class="btn btn-primary" href="commander.html" target="_blank" rel="noopener" style="display:block; text-align:center; text-decoration:none;">🖥 Open the commander screen</a>
         <details class="rs-sec" id="cmd-other-pins">
-            <summary>Other PINs <span class="rs-sum">commander screen, view only</span></summary>
+            <summary>PIN for the commander's laptop <span class="rs-sum">and the view-only PIN</span></summary>
             <div class="rs-body">
                 <div id="cmd-cmdpin-wrap" style="display:none;">
                     <div class="qr-meta" style="text-align:left;">Commander PIN: opens the commander screen on another device, can change decisions and end the incident. Keep it to the command team.</div>
                     <div id="cmd-cmdpin" class="cmd-big" style="font-size:1.4rem;"></div>
+                    <button type="button" class="btn btn-secondary" id="cmd-copy-cmdpin" style="margin:4px 0 0; padding:0.6rem;" onclick="cmdCopyCommanderPin()">Copy the commander PIN</button>
                 </div>
                 <div id="cmd-view-wrap" style="display:none; margin-top:6px;">
                     <div class="qr-meta" style="text-align:left;">View-only PIN: for a hospital or observer. Sees the commander screen, cannot send or change anything.</div>
@@ -1597,9 +1603,8 @@
         </details>
         <p class="qr-meta" style="text-align:left;" id="cmd-detail-status"></p>
         <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" onclick="cmdCopyLink()">Copy code, PINs and link</button>
+            <button type="button" class="btn btn-secondary" onclick="cmdCopyLink()">Copy the join code, PIN and link</button>
             <button type="button" class="btn btn-secondary" id="cmd-leave-btn" style="flex:1 1 100%;" onclick="closeCmdDetails(); cmdStop();">Leave the incident (this phone only)</button>
-            <button type="button" class="btn btn-secondary" id="cmd-end-btn" style="display:none; flex:1 1 100%;" onclick="cmdEndIncident()">End incident for everyone (deletes the server copy)</button>
         </div>
     </div>
 </div>
@@ -1710,6 +1715,7 @@
                         <button type="button" class="menu-item" onclick="cmdShowDetails()"><b>Add people</b><span>The join code for other phones, and the commander screen</span></button>
                         <button type="button" class="menu-item" onclick="cmdPush(true)"><b>Send now</b><span>Normally automatic</span></button>
                         <button type="button" class="menu-item" onclick="cmdStop()"><b>Leave the incident</b><span>This phone only. Records stay on this phone.</span></button>
+                        <button type="button" class="menu-item end-incident" id="cmd-end-btn" style="display:none;" onclick="closeModesMenu(); cmdEndIncident();"><b>End the incident for everyone</b><span>Deletes the server copy. Cannot be undone. You are asked to type END.</span></button>
                     </div>
                 </div>
                 <label class="setting-row"><span><strong>Share my position with the commander</strong><small>Off unless you turn it on. Sends this phone's position (not the patients') with each report, about once a minute, so the commander can see where each triager is. Deleted with the incident.</small></span><input type="checkbox" id="set-share-pos" onchange="setPosShare(this.checked, 'Settings')"></label>
@@ -3036,9 +3042,9 @@
     function inAppConfirm(opts) {
         return _queueConfirm(() => new Promise(resolve => { _openConfirm(opts || {}); _confirmResolver = resolve; }));
     }
-    function inAppPrompt({ title = 'Enter value', message = '', defaultValue = '', label = true }) {
+    function inAppPrompt({ title = 'Enter value', message = '', defaultValue = '', label = true, okLabel, cancelLabel, danger }) {
         return _queueConfirm(() => new Promise(resolve => {
-            _openConfirm({ title, message, input: label, defaultValue });
+            _openConfirm(Object.assign({ title, message, input: label, defaultValue }, okLabel ? { okLabel } : {}, cancelLabel ? { cancelLabel } : {}, danger ? { danger } : {}));
             _confirmResolver = (ok) => resolve(ok ? $('confirm-input').value : null);
         }));
     }
@@ -3610,11 +3616,24 @@
         cmdSaveCfg();
         logAudit('COMMANDER_JOB', '-', `The commander${by ? ' (' + by + ')' : ''} gave this phone a job: ${jobLabel(job)}${changed ? '' : ' (already set)'}`, Date.now());
         if (changed) {
+            CMD.cfg.jobCard = { at: j.at, job, by, t: Date.now() }; cmdSaveCfg();   // stays on the home screen until it is read
             triggerHaptic('alert');
             announce(`The commander has given you a job: ${jobLabel(job)}.`, true);
             showToast(`🎖 The commander has given you a job: ${jobLabel(job)}. It is at the top of the screen; tap it to change it.`, { alert: true, long: true });
         }
+        else CMD.cfg.jobSeen = j.at;
+        renderHomeAlerts();
         cmdSchedule(300);
+    }
+    // Messages from the commander that must not be missed: each stays on the home screen until "OK, got it".
+    function commanderCards() {
+        const out = [];
+        const card = (id, title, text, onOk) => el('div', { className: 'alert-card', id }, [el('strong', { text: title }), ' ' + text, el('button', { type: 'button', className: 'btn btn-primary', style: 'margin:8px 0 0; padding:0.7rem;', text: 'OK, got it', onclick: () => { onOk(); renderHomeAlerts(); } })]);
+        if (cmdActive() && CMD.cfg.jobCard) { const c = CMD.cfg.jobCard; out.push(card('home-job-card', `🎖 New job from the commander: ${jobLabel(c.job)}.`, `Given ${fmtTime(c.t)}${c.by ? ' by ' + c.by : ''}.`, () => { CMD.cfg.jobSeen = c.at; CMD.cfg.jobCard = null; cmdSaveCfg(); logAudit('COMMANDER_JOB_SEEN', '-', `Read the job from the commander: ${jobLabel(c.job)}`, Date.now()); cmdSchedule(300); })); }
+        if (cmdActive() && CMD.cfg.holdCard) { const c = CMD.cfg.holdCard; out.push(card('home-hold-card', c.on ? '🎖 P1 Hold is now allowed in this incident.' : '🎖 P1 Hold has been withdrawn in this incident.', `${fmtTime(c.t)}${c.by ? ', decision by ' + c.by : ''}.${c.on ? ' It is under More > Change category.' : ' Do not use it for new casualties.'}`, () => { CMD.cfg.holdCard = null; cmdSaveCfg(); })); }
+        const e = !cmdActive() ? lsJSON('mit_cmd_ended', null) : null;
+        if (e && e.why) out.push(card('home-ended-card', '⚠ This phone is no longer sending to a commander:', `${e.why}${e.at ? ' (' + fmtTime(e.at) + ')' : ''}. Your records are still on this phone. If the incident is still running, ask for a new code and join again.`, () => { ls('mit_cmd_ended', null); }));
+        return out;
     }
     function jobChips(box, current, pick) {
         clearChildren(box);
@@ -6311,6 +6330,7 @@
             el('button', { type: 'button', className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Forget it', onclick: forgetPartReceived })]));
         const mp = mittPromptCard();
         if (mp) box.appendChild(mp);
+        if (typeof CMD !== 'undefined') commanderCards().forEach(c => box.appendChild(c));
         if (typeof CMD !== 'undefined' && cmdActive() && CMD.lastError && CMD.dirty.size) box.appendChild(el('div', { className: 'alert-card', id: 'home-cmd-unsent', onclick: () => cmdPush(true) }, [el('strong', { text: `☁ ✗ ${CMD.dirty.size} casualt${CMD.dirty.size === 1 ? 'y' : 'ies'} not yet sent to the commander` }), ' (no signal). They are kept on this phone and sent as soon as signal returns. If it matters now, tell the commander by radio.', el('div', { className: 'qr-meta', style: 'text-align:left;', text: 'Tap to try again now' })]));
         if (typeof CMD !== 'undefined' && CMD.full && CMD.full.size && cmdActive()) box.appendChild(el('div', { className: 'alert-card', id: 'home-cmd-full', onclick: cmdShowDetails }, [el('strong', { text: `⚠ Incident full: ${CMD.full.size} casualt${CMD.full.size === 1 ? 'y' : 'ies'} NOT sent to the commander. ` }), 'They are kept on this phone and it keeps trying. Tell the commander about them another way (radio, paper triage card).']));
         const parts = alertSummary(patientAlerts(Date.now()));
@@ -6324,7 +6344,7 @@
         if (typeof cmdActive === 'function' && !cmdActive() && !(TRAINING && demoMode() && demoMode() !== 'cmd' && !exerciseRole())) {
             // v0.23.0: always the bar under the buttons (48 px), never a card above START TRIAGE.
             // Side by side with "Add your name" while both are showing, so the first-run home screen stays short.
-            if (later) later.appendChild(el('button', { type: 'button', className: 'btn btn-secondary', id: 'home-cmd-link-later', onclick: cmdOfferLink, text: nameIsDefault() ? '📷 Join an incident' : '📷 Join an incident (scan or type the commander\'s code)' }));
+            if (later) later.appendChild(el('button', { type: 'button', className: 'btn btn-secondary', id: 'home-cmd-link-later', onclick: cmdOfferLink, text: nameIsDefault() ? '📷 Join an incident' : '📷 Join an incident (scan or type the code)' }));
         }
         if (typeof cmdActive === 'function' && cmdActive() && cmdTriagerPin()) {
             if (later) later.appendChild(el('button', { type: 'button', className: 'btn btn-secondary', id: 'home-add-people', onclick: cmdShowDetails, text: nameIsDefault() ? '➕ Add people' : '➕ Add people (show the join code)' }));
@@ -7362,7 +7382,7 @@
         CMD.inflight = true;
         try {
             const duressSent = CMD.cfg.duress ? Object.assign({}, CMD.cfg.duress) : null;
-            const r = await cmdFetch(`/api/incident/${encodeURIComponent(CMD.cfg.code)}/records`, { method: 'PUT', pin: CMD.cfg.pin, body: { deviceId, clientNow: Date.now(), triager: triagerName, app: APP_VERSION, totalRecords: incidentLog.length - (CMD.cfg.skip ? incidentLog.filter(e => cmdHeld(e.uid)).length : 0), records: batch, sector: currentSector || '', sectorBy: CMD.cfg.jobBy || 'phone', jobAt: CMD.cfg.jobAt || 0, userRole: userRole || undefined, commander: !!CMD.cfg.commander, ccs: cachedCcsLocation || undefined, methane: methaneHistory.length ? methaneHistory[methaneHistory.length - 1] : undefined, battery: batteryPercent(), charging: BAT.charging === null ? undefined : !!BAT.charging, position: cmdPositionPayload(), duress: cmdDuressPayload(), marksAt: CMD.cfg.marksAt || 0 } });
+            const r = await cmdFetch(`/api/incident/${encodeURIComponent(CMD.cfg.code)}/records`, { method: 'PUT', pin: CMD.cfg.pin, body: { deviceId, clientNow: Date.now(), triager: triagerName, app: APP_VERSION, totalRecords: incidentLog.length - (CMD.cfg.skip ? incidentLog.filter(e => cmdHeld(e.uid)).length : 0), records: batch, sector: currentSector || '', sectorBy: CMD.cfg.jobBy || 'phone', jobAt: CMD.cfg.jobAt || 0, jobSeen: CMD.cfg.jobSeen || 0, policyAt: CMD.cfg.policyAt || 0, toolMode: toolMode === 'MITT' ? 'MITT' : 'TST', userRole: userRole || undefined, commander: !!CMD.cfg.commander, ccs: cachedCcsLocation || undefined, methane: methaneHistory.length ? methaneHistory[methaneHistory.length - 1] : undefined, battery: batteryPercent(), charging: BAT.charging === null ? undefined : !!BAT.charging, position: cmdPositionPayload(), duress: cmdDuressPayload(), marksAt: CMD.cfg.marksAt || 0 } });
             if (r.status === 200) {
                 // The incident is full: refused casualties stay queued as not sent (v0.19.12: they were marked sent and lost).
                 const refused = new Set(Array.isArray(r.body.full) ? r.body.full : []);
@@ -7400,7 +7420,11 @@
                 // (5xx) is retried: it used to read as "not found" and unlinked every phone (v0.19.5 test).
                 const why = r.body && r.body.error === 'expired' ? 'the incident expired on the server (24 hours with no new information)' : 'the incident was ended';
                 cmdStopLocal(`Sharing stopped: ${why}.`);
-                showToast(`This phone has left the incident: ${why}.`, { alert: true, long: true });
+                ls('mit_cmd_ended', JSON.stringify({ why, at: Date.now() }));
+                renderHomeAlerts();
+                // In the middle of a triage, only a message: the card is waiting on the home screen.
+                if (document.body.dataset.screen === 'question-screen') showToast(`This phone has left the incident: ${why}.`, { alert: true, long: true });
+                else showBlockingError('The incident has ended', `This phone has left the incident: ${why}. Nothing more is sent to a commander. Your records are still on this phone.`);
             } else if (r.status === 413 && batch.length > 1) {
                 // Still too large (a server with a lower limit, or a record bigger than expected): send fewer at a time.
                 CMD.batchMax = Math.max(1, Math.floor(batch.length / 2));
@@ -7455,6 +7479,7 @@
         const wasOn = !!(before.p1Hold && before.p1Hold.on), isOn = !!(now.p1Hold && now.p1Hold.on);
         if (wasOn !== isOn) {
             logAudit(isOn ? 'P1_HOLD_ALLOWED' : 'P1_HOLD_WITHDRAWN', '-', isOn ? `The commander allowed P1 Hold for this incident (decision by ${now.p1Hold.by || 'not recorded'})` : 'The commander withdrew P1 Hold for this incident', Date.now());
+            if (userRole === 'HCP') CMD.cfg.holdCard = { on: isOn, by: (now.p1Hold && now.p1Hold.by) || '', t: Date.now() };
             if (userRole === 'HCP') showToast(isOn ? `P1 Hold is now allowed in this incident (decision by ${now.p1Hold.by || 'the commander'}).` : 'P1 Hold has been withdrawn in this incident.', { long: true, alert: true });
         }
         const m = now.mitt;
@@ -7470,6 +7495,7 @@
         cmdSaveCfg();
         applyP1HoldOption();
         renderHomeAlerts();
+        cmdSchedule(300);   // tells the commander screen that this phone has the decision
     }
     function mittPromptCard() {
         if (!cmdActive() || !CMD.cfg.mittPending) return null;
@@ -7506,6 +7532,7 @@
         if (changed && !quiet) { logAudit('TOOL_MODE', '-', `Main triage button on this phone set to ${mode}`, Date.now()); showToast(mode === 'MITT' ? 'Main button is now MITT. TST is still below it.' : 'Main button is back to TST.'); }
         renderToolButtons();
         if ($('set-tool-mode')) $('set-tool-mode').value = toolMode;
+        if (changed && typeof CMD !== 'undefined' && cmdActive()) cmdSchedule(300);   // the commander screen shows how many have switched
     }
     function renderToolButtons() {
         const main = $('btn-start-triage'), other = $('btn-mitt');
@@ -7544,9 +7571,10 @@
             if (active) {
                 const pending = CMD.dirty.size;
                 const full = CMD.full.size;
-                const state = CMD.lastError || full ? 'stale' : pending ? 'searching' : 'good';
+                const off = typeof navigator.onLine === 'boolean' && !navigator.onLine;   // offline with nothing waiting is not "up to date"
+                const state = CMD.lastError || full || off ? 'stale' : pending ? 'searching' : 'good';
                 pill.className = 'gps-status loc-' + state;
-                pill.textContent = CMD.lastError ? `☁ ${CMD.cfg.code} ✗${pending ? ` ${pending} not sent` : ''}` : full ? `☁ ${CMD.cfg.code} ⚠ FULL` : pending ? `☁ ${CMD.cfg.code} …` : `☁ ${CMD.cfg.code} ✓`;
+                pill.textContent = CMD.lastError ? `☁ ${CMD.cfg.code} ✗${pending ? ` ${pending} not sent` : ''}` : full ? `☁ ${CMD.cfg.code} ⚠ FULL` : off ? `☁ ${CMD.cfg.code} no signal` : pending ? `☁ ${CMD.cfg.code} …` : `☁ ${CMD.cfg.code} ✓`;
                 pill.title = CMD.lastError ? `Commander: not sent (${CMD.lastError}). Retrying.` : full ? `Incident full: ${full} casualt${full === 1 ? 'y' : 'ies'} not sent. Kept on this phone; still trying.` : pending ? 'Commander: sending…' : `Commander: up to date${CMD.lastSentAt ? ' ' + fmtTime(CMD.lastSentAt) : ''}`;
             }
         }
@@ -7558,6 +7586,7 @@
         const off = $('cmd-off'), on = $('cmd-on');
         if (off) off.style.display = active ? 'none' : '';
         if (on) on.style.display = active ? '' : 'none';
+        if ($('cmd-end-btn')) $('cmd-end-btn').style.display = active && CMD.cfg.cmdPin ? '' : 'none';
         const posCb = $('set-share-pos');
         if (posCb) posCb.checked = posShareOn();
         duressRender();
@@ -7654,16 +7683,16 @@
         $('cmd-open-btn').href = link;
         setText('cmd-title', tpin ? 'Add people' : `Incident ${CMD.cfg.code}`);
         setText('cmd-detail-hint', tpin ? 'To join: point a phone\'s camera at this code, or tap "Join an incident" in the app and scan it or type the code and PIN.' : 'This phone joined with the commander PIN, so it cannot show the join code. Ask the phone that started the incident.');
-        $('cmd-other-pins').open = false;
+        $('cmd-other-pins').open = !!CMD.cfg.cmdPin && CMD.cfg.role === 'creator';
         setText('cmd-leave-btn', CMD.cfg.role === 'creator' ? 'Leave the incident (this phone only; it carries on for the others)' : 'Leave the incident (this phone only)');
-        $('cmd-end-btn').style.display = CMD.cfg.cmdPin ? '' : 'none';
         try { if (tpin) _renderQR($('cmd-qr'), joinLink(CMD.cfg.code, tpin), Math.min(220, qrSize())); else clearChildren($('cmd-qr')); } catch (e) { clearChildren($('cmd-qr')); }
         cmdRenderStatus();
         closeModesMenu();
         $('cmd-modal').style.display = 'flex';
     }
     function closeCmdDetails() { $('cmd-modal').style.display = 'none'; }
-    function cmdCopyLink() { if (!cmdActive()) return; const tpin = cmdTriagerPin(); copyText(`Incident ${CMD.cfg.code}${tpin ? `\nPIN to join: ${tpin}` : ''}${CMD.cfg.cmdPin && CMD.cfg.cmdPin !== CMD.cfg.pin ? `\nCommander PIN (commander screen, can change decisions; keep it to the command team): ${CMD.cfg.cmdPin}` : ''}${CMD.cfg.viewPin ? `\nView-only PIN (watch only): ${CMD.cfg.viewPin}` : ''}\nCommander screen: ${$('cmd-link').href}`, tpin ? 'Code, PINs and link copied.' : 'Code and link copied (no joining PIN on this phone).'); }
+    function cmdCopyLink() { if (!cmdActive()) return; const tpin = cmdTriagerPin(); copyText(`Incident ${CMD.cfg.code}${tpin ? `\nPIN to join: ${tpin}` : ''}\nCommander screen: ${$('cmd-link').href}`, tpin ? 'Join code, PIN and link copied. The commander PIN is not included.' : 'Code and link copied (no joining PIN on this phone).'); }
+    function cmdCopyCommanderPin() { if (cmdActive() && CMD.cfg.cmdPin) copyText(`Incident ${CMD.cfg.code}\nCommander PIN (can change decisions and end the incident; command team only): ${CMD.cfg.cmdPin}`, 'Commander PIN copied. Send it only to the command team.'); }
     function cmdStopLocal(reason) {
         const code = CMD.cfg ? CMD.cfg.code : '';
         CMD.cfg = null; cmdSaveCfg();
@@ -7684,8 +7713,9 @@
     }
     async function cmdEndIncident() {
         if (!cmdActive()) return;
-        const ok = await inAppConfirm({ title: 'End the incident for everyone?', message: `Deletes the server copy now. Every phone stops sending and the commander screen shows nothing more. Phones keep their own records.`, okLabel: 'End incident', danger: true , cancelLabel: 'Keep the incident running' });
-        if (!ok) return;
+        const typed = await inAppPrompt({ title: 'End the incident for everyone?', message: `This cannot be undone. It deletes the server copy now. Every phone stops sending and the commander screen shows nothing more. Phones keep their own records.\n\nType END to end incident ${CMD.cfg.code}.`, okLabel: 'End incident', danger: true, cancelLabel: 'Keep the incident running' });
+        if (typed === null) return;
+        if (String(typed).trim().toUpperCase() !== 'END') { showToast('Not ended: END was not typed. The incident is still running.', { alert: true, long: true }); return; }
         try {
             if (!CMD.cfg.cmdPin) { showBlockingError('Commander PIN needed', 'Only the commander PIN can end the incident for everyone.'); return; }
             const r = await cmdFetch(`/api/incident/${encodeURIComponent(CMD.cfg.code)}/close`, { method: 'POST', pin: CMD.cfg.cmdPin, body: {} });
