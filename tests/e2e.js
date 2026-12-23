@@ -287,7 +287,7 @@ async function test(name, fn) {
         await page_visible(A, '#handover-flow-modal');
         await scan(B, firstQr);
         await page_visible(B, '#preview-modal');
-        assert.match(await B.textContent('#preview-content'), /New patient/);
+        assert.match(await B.textContent('#preview-content'), /New casualty/);
         await B.evaluate(() => acceptPreview());
         const ack = await qrText(B);
         assert.match(ack, /MIT_ACK/);
@@ -347,7 +347,7 @@ async function test(name, fn) {
         const txt = await B.evaluate(() => MITTLib.toAsciiJSON(MITTLib.buildPatientPayload({ id: incidentLog[0].id, uid: 'someone-else', deviceId: 'ZZZZ', category: 'P3', demos: '80M' }, {}, { sender: 'Other' })));
         await scan(B, txt);
         await page_visible(B, '#preview-modal');
-        assert.match(await B.textContent('#preview-content'), /DIFFERENT patient/);
+        assert.match(await B.textContent('#preview-content'), /DIFFERENT casualty/);
         await B.evaluate(() => acceptPreview());
         const recs = await B.evaluate(() => incidentLog.map(e => [e.id, e.category]));
         assert.strictEqual(recs.length, 2);
@@ -807,7 +807,7 @@ async function test(name, fn) {
             });
             return out;
         });
-        assert.deepStrictEqual(bad, []);
+        assert.strictEqual(bad.join(" | "), "");
         await Q._ctx.close();
     });
     await test('training mode: separate records, orange banner, TRAIN- IDs, labelled exports; real records untouched', async () => {
@@ -957,7 +957,7 @@ async function test(name, fn) {
         assert.ok(text.startsWith('MITZ1:'), 'sender used compression');
         await scan(I, text);
         await page_visible(I, '#preview-modal');
-        assert.match(await I.textContent('#preview-content'), /New patient/);
+        assert.match(await I.textContent('#preview-content'), /New casualty/);
         await I.evaluate(() => acceptPreview());
         const got = await I.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.match(got.notes, /Zoë, £20/);
@@ -2574,7 +2574,7 @@ async function test(name, fn) {
         await R.click('#btn-open-reset');
         await page_visible(R, '#reset-modal');
         assert.strictEqual(await R.isVisible('#modes-modal'), false);
-        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 1 patient/);
+        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 1 casualty/);
         assert.strictEqual(await R.isVisible('#btn-clear-training'), false);
         await R.click('#btn-reset-all');
         await page_visible(R, '#confirm-modal');
@@ -2593,7 +2593,7 @@ async function test(name, fn) {
         await R.waitForFunction(() => typeof TRAINING !== 'undefined' && TRAINING === true && typeof dbReady !== 'undefined' && dbReady === true && incidentLog.length === 24, null, { timeout: 15000 });
         assert.strictEqual(await R.evaluate(() => realRecordCount()), 1);
         await R.evaluate(() => { closeDemoGuide(); openResetMenu(); });
-        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 24 practice patients/);
+        assert.match(await R.textContent('#btn-reset-patients'), /Clear the 24 practice casualties/);
         assert.ok(await R.isVisible('#btn-clear-training'));
         await R.click('#btn-reset-all');
         await page_visible(R, '#confirm-modal');
@@ -2881,6 +2881,50 @@ async function test(name, fn) {
         await G.evaluate(() => { showScreen('home-screen'); initiateTriage('TST'); });
         assert.strictEqual(await G.isVisible('#q-context'), false, 'a new casualty has no such strip');
         await G._ctx.close();
+    });
+    await test('committee E: result announced and focused, Escape and Tab in sheets, night-mode contrast, one word for a casualty, no-camera scanner', async () => {
+        const W = await device('E1', { viewport: { width: 360, height: 740 } }); await setup(W, 'Dr E', 'HCP');
+        await triage(W, 'TST', [true]);
+        const said = await W.evaluate(() => ({ focus: document.activeElement.id, live: document.getElementById('aria-alert-region').textContent }));
+        assert.strictEqual(said.focus, 'result-tag'); assert.match(said.live, /^P3, delayed\./);
+        // Escape closes the More panel only; Tab stays inside a dialog.
+        await W.evaluate(() => openPatientMore());
+        await W.keyboard.press('Escape');
+        assert.deepStrictEqual(await W.evaluate(() => [document.getElementById('patient-more').classList.contains('open'), document.body.dataset.screen]), [false, 'result-screen']);
+        await W.evaluate(() => openResetMenu());
+        for (let i = 0; i < 12; i++) await W.keyboard.press('Tab');
+        assert.ok(await W.evaluate(() => !!document.activeElement.closest('.modal-overlay')), 'Tab stayed in the dialog');
+        await W.keyboard.press('Escape');
+        // A less urgent category by hand asks first; "No" keeps the old one.
+        await W.evaluate(() => { document.getElementById('p-cat-override').value = 'P1'; return onCategoryPicked(); });
+        assert.strictEqual(await W.evaluate(() => currentEntry().category), 'P1', 'more urgent: no question');
+        const pick = yes => W.evaluate(async y => { document.getElementById('p-cat-override').value = 'P3'; const d = onCategoryPicked(); await new Promise(r => setTimeout(r, 50)); resolveConfirm(y); await d; return [currentEntry().category, document.getElementById('p-cat-override').value]; }, yes);
+        assert.deepStrictEqual(await pick(false), ['P1', 'P1']); assert.deepStrictEqual(await pick(true), ['P3', 'P3']);
+        // Quick buttons do not repeat themselves.
+        assert.strictEqual(await W.evaluate(() => { ['Adult', 'Adult', 'Male', 'Child'].forEach(addDemoText); return document.getElementById('p-demos').value; }), 'Male / Child');
+        // White text on every filled control in night mode is at least 4.5:1, and a toast lets taps through.
+        const bad = await W.evaluate(() => {
+            const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+            document.body.classList.add('night-mode'); const out = [];
+            const check = name => document.querySelectorAll('header, .screen.active .btn, .dash-card, #result-tag, #tag-text').forEach(e => {
+                if (!e.getClientRects().length) return; const s = getComputedStyle(e); if (!/^rgb\(/.test(s.backgroundColor)) return;
+                const a = lum(s.color), b = lum(s.backgroundColor), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (r < 4.5) out.push(`${name} ${e.id || e.className} ${r.toFixed(2)}`); });
+            document.documentElement.style.setProperty('transition', 'none');
+            check('result'); resetToHome(); check('home'); showLog(); check('log'); document.body.classList.remove('night-mode'); return out; });
+        assert.strictEqual(bad.join(" | "), "");
+        assert.strictEqual(await W.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents), 'none');
+        // The words people read: no "patient" on the main screens.
+        const words = await W.evaluate(() => { let t = ''; [() => resetToHome(), () => showLog(), () => editEntry(0), () => initiateTriage('TST')].forEach(f => { f(); t += document.querySelector('main, body').innerText; }); return (t.match(/.{0,20}\bpatients?\b.{0,20}/gi) || []).filter(x => !/real patient|patient names/i.test(x)); });
+        assert.strictEqual(words.join(" | "), "");
+        // No camera: the scanner stays open and offers the ways that need none.
+        await W.evaluate(() => { resetToHome(); scanMode = 'RECEIVE'; document.getElementById('scanner-modal').style.display = 'flex'; scannerNoCamera('No camera found.'); });
+        assert.ok(await W.isVisible('#btn-scan-file')); assert.ok(await W.isVisible('#btn-scan-paste')); assert.match(await W.textContent('#scan-instruction'), /transfer file/);
+        await W.evaluate(() => stopScanner());
+        // The offline label explains itself.
+        await W.evaluate(() => { setOfflineStatus('none', '⚠ Not saved for offline'); explainOffline(); });
+        assert.match(await W.textContent('#confirm-message'), /will not open without signal/);
+        await W.evaluate(() => resolveConfirm(true));
+        await W._ctx.close();
     });
     await test('v0.28.0: while a re-triage waits for its tool the home buttons name the casualty; one "MITT this patient now" does not move the next new casualty onto MITT', async () => {
         const G = await device('Retriage');
