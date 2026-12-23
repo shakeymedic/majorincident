@@ -130,7 +130,7 @@ function phoneName(d) {
 function jobWaiting(d) { return !!(d.assigned && d.assigned.at && d.assigned.at !== (d.jobAt || 0)); }
 function jobText(d) {
     if (d.commander && !d.sector && !jobWaiting(d)) return '';
-    const who = d.sectorBy === 'commander' ? ' (set by the commander)' : d.sectorBy === 'phone' && d.sector ? ' (chosen on the phone)' : '';
+    const who = d.sectorBy === 'commander' ? ' (set by the commander)' + (d.jobSeen !== undefined && d.jobAt && !jobWaiting(d) ? (d.jobSeen === d.jobAt ? ' <span class="ph-seen">✓ seen by the person</span>' : ' <span class="ph-wait">on the phone, not read yet</span>') : '') : d.sectorBy === 'phone' && d.sector ? ' (chosen on the phone)' : '';
     const cur = d.sector ? `<b class="ph-jobname">${esc(d.sector)}</b>${who}` : 'No job yet';
     return cur + (jobWaiting(d) ? ` <span class="ph-wait">→ ${esc(d.assigned.job || 'Not assigned yet')}: waiting for the phone</span>` : '') + ' • ';
 }
@@ -207,10 +207,21 @@ function renderPeople(devs) {
     else if (n) peopleAuto = true;
 }
 // Wall display: for a big screen in the command post. Toggle with the button, the W key, or #CODE/wall in the link.
+// Only whole rows are shown on the wall; the heading says how many more there are.
+function fitWallAttention(total) {
+    const box = $('attention'), rows = Array.from(box.querySelectorAll('.att-row'));
+    if (!rows.length) return;
+    const bottom = box.getBoundingClientRect().bottom;
+    let n = 0;
+    rows.forEach(r => { r.style.visibility = r.getBoundingClientRect().bottom <= bottom + 1 ? '' : 'hidden'; if (r.style.visibility === '') n++; });
+    setText('attention-note', `${total} casualt${total === 1 ? 'y' : 'ies'}, most urgent first${total > n ? ` • +${total - n} more not shown` : ''}`);
+}
+window.addEventListener('resize', () => { if (data && document.body.classList.contains('wall')) render({ sameData: true }); });
 function setWall(on) {
     document.body.classList.toggle('wall', !!on);
     $('btn-wall').textContent = on ? 'Normal view' : 'Wall display';
     try { sessionStorage.setItem('mit_commander_wall', on ? '1' : ''); } catch (e) {}
+    if (data) render({ sameData: true });
     if (map) setTimeout(() => { map.invalidateSize(); fitMap(); }, 150);
 }
 function toggleWall() { setWall(!document.body.classList.contains('wall')); }
@@ -382,7 +393,9 @@ function timeOk(t) { const x = Number(t); if (!x) return false; const start = (d
 function placeOk(l) { if (!l || l.lat === undefined || l.lat === null || l.lat === '') return false; const a = Number(l.lat), b = Number(l.lng); return isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0); }
 function cat(c) { const i = MITTLib.CATEGORY_INFO[c] || { short: c, colour: '#4C6272', text: '#fff' }; return `<span class="cat-chip" style="background:${i.colour};color:${i.text}">${esc(i.short)}</span>`; }
 let stageFilter = 'scene';   // scene | field | ccs | evacuated | all
-const TABLE_STEP = 200, ATT_MAX = 100;
+const TABLE_STEP = 200, ATT_MAX = 100, ATT_FIRST = 5;
+let attAll = false;        // "Needs attention": the first few, or all of them
+let tableFind = '';        // what is typed in the find box above the table
 let tableLimit = TABLE_STEP;
 function setStageFilter(f) {
     stageFilter = f;
@@ -397,6 +410,12 @@ function hadMitt(r) { return r.tool === 'MITT' || (r.triageHistory || []).some(t
 function toolChip(r) { return hadMitt(r) ? '<span class="tool-chip mitt" title="Has had MITT (sort) triage">MITT</span>' : '<span class="tool-chip tst" title="TST sieve only: not yet triaged with MITT">TST only</span>'; }
 const byUid = (uid) => ((data && data.records) || []).find(r => r.uid === uid) || null;
 function stageTag(r) { const st = stage(r); const i = MITTLib.STAGE_INFO[st]; return `<span class="stage-tag ${st}">${esc(i.short)}</span>`; }
+// The find box looks through every casualty, whatever stage filter is on: the question is "where is this one?".
+function foundRecords() {
+    const q = tableFind.trim().toLowerCase();
+    if (!q) return null;
+    return ((data && data.records) || []).filter(r => [r.id, r.cardNo, r.sector, r.landmark, r.area, r.evacDest, r.evacVehicle, r.triager].join(' ').toLowerCase().includes(q));
+}
 function visibleRecords() {
     const all = (data && data.records) || [];
     if (stageFilter === 'all') return all;
@@ -416,8 +435,12 @@ function render(opts) {
     const all = data.records || [];
     const onScene = all.filter(r => !r.evacuated);
     const order = ['P1', 'P1_HOLD', 'P2', 'P3', 'NOT_BREATHING', 'DEAD'];
-    $('counts').innerHTML = order.map(c => { const i = MITTLib.CATEGORY_INFO[c]; const here = onScene.filter(r => r.category === c); const n = here.length, t = all.filter(r => r.category === c).length, cc = here.filter(r => stage(r) === 'ccs').length; return `<div class="count" style="background:${i.colour};color:${i.text}"><div class="n">${n}</div><div class="l">${esc(i.short)}</div><div class="s">${n - cc} field • ${cc} CCS</div><div class="t">${t} in total</div></div>`; }).join('') +
-        `<div class="count" style="background:#4C6272"><div class="n">${all.filter(r => r.evacuated).length}</div><div class="l">Evacuated</div><div class="s">${Object.keys(MITTLib.stageCounts(all).hospitals).length} destination${Object.keys(MITTLib.stageCounts(all).hospitals).length === 1 ? '' : 's'}</div><div class="t">of ${all.length} casualt${all.length === 1 ? 'y' : 'ies'} recorded</div></div>`;
+    // P1 Hold is not nationally signed off: its tile shows only while the commander allows it, or if a casualty already has it (Jake, 23 Dec 2026).
+    const holdOn = !!(policyNow().p1Hold && policyNow().p1Hold.on) || all.some(r => r.category === 'P1_HOLD');
+    $('counts').innerHTML = order.filter(c => c !== 'P1_HOLD' || holdOn).map(c => { const i = MITTLib.CATEGORY_INFO[c]; const here = onScene.filter(r => r.category === c); const n = here.length, t = all.filter(r => r.category === c).length, cc = here.filter(r => stage(r) === 'ccs').length; return `<div class="count" style="background:${i.colour};color:${i.text}"><div class="n">${n}</div><div class="l">${esc(i.short)}</div><div class="s">${n - cc} field • ${cc} CCS</div><div class="t">${t} in total</div></div>`; }).join('') +
+        `<div class="count" style="background:#4C6272"><div class="n">${all.filter(r => r.evacuated).length}</div><div class="l">Evacuated</div><div class="s">${Object.keys(MITTLib.stageCounts(all).hospitals).length} destination${Object.keys(MITTLib.stageCounts(all).hospitals).length === 1 ? '' : 's'}</div><div class="t">of ${all.length} casualt${all.length === 1 ? 'y' : 'ies'} recorded</div></div>` +
+        `<div class="count total"><div class="n">${all.length}</div><div class="l">All casualties</div><div class="s">${onScene.length} on scene</div></div>`;
+    $('view-note').classList.toggle('hidden', !data.viewOnly);
     const sc = MITTLib.stageCounts(all);
     const hosp = Object.keys(sc.hospitals).sort((a, b) => sc.hospitals[b] - sc.hospitals[a]);
     const fieldSectors = {};
@@ -435,10 +458,13 @@ function render(opts) {
     const devs = data.devices || [];
     if (data.sync === 2) devs.forEach(d => { d.stale = (now + serverOffset) - (d.lastSeen || 0) > 5 * 60 * 1000; });
     renderFull();
-    const phonesHtml = devs.map(d => `<div class="phone${d.stale ? ' stale' : ''}${sos(d) ? ' sos' : ''}"><span class="dot"></span><b>${esc(phoneName(d))} <span class="muted">${esc(d.deviceId)}</span>${batteryTag(d)}${sos(d) ? ' <span class="cat-chip sos-chip" title="Called for help">🆘 HELP</span>' : ''}${d.oldApp ? ' <span class="cat-chip" style="background:#c9a700;color:#000;font-size:0.72rem;padding:1px 6px" title="This phone is on an old version of the app">Old app version</span>' : ''}</b><span class="ph-meta">${d.oldApp ? '<b>Old app version: ask them to close and reopen the app to update, then join again.</b> ' : ''}${d.role === 'creator' ? 'Started sharing • ' : ''}${d.commander ? 'Incident commander • ' : d.userRole === 'HCP' ? 'Clinician • ' : d.userRole === 'NON_HCP' ? 'Non-clinical • ' : ''}${jobText(d)}${d.records || 0} record${d.records === 1 ? '' : 's'} • last report ${age(d.lastSeen)}${d.stale ? ' • <b>not heard from</b>' : ''}${d.position ? ` • 📍 ${posStale(d.position, now) ? '<b>' : ''}position ${age(d.position.timestamp)}${posStale(d.position, now) ? '</b>' : ''}` : ''}</span>${jobMenu(d)}</div>`).join('') || '<p class="muted">No phones yet. Tap <b>Add people</b> to show the join code.</p>';
+    const phonesHtml = devs.map(d => `<div class="phone${d.stale ? ' stale' : ''}${sos(d) ? ' sos' : ''}"><span class="dot"></span><b>${esc(phoneName(d))} <span class="muted">${esc(d.deviceId)}</span>${batteryTag(d)}${sos(d) ? ' <span class="cat-chip sos-chip" title="Called for help">🆘 HELP</span>' : ''}${d.oldApp ? ' <span class="cat-chip" style="background:#c9a700;color:#000;font-size:0.72rem;padding:1px 6px" title="This phone is on an old version of the app">Old app version</span>' : ''}</b><span class="ph-meta">${d.oldApp ? '<b>Old app version: ask them to close and reopen the app to update, then join again.</b> ' : ''}${d.role === 'creator' ? 'Started sharing • ' : ''}${d.toolMode ? `<span class="tool-chip ${d.toolMode === 'MITT' ? 'mitt' : 'tst'}">${d.toolMode}</span> ` : ''}${d.commander ? 'Incident commander • ' : d.userRole === 'HCP' ? 'Clinician • ' : d.userRole === 'NON_HCP' ? 'Non-clinical • ' : ''}${jobText(d)}${d.records || 0} record${d.records === 1 ? '' : 's'} • last report ${age(d.lastSeen)}${d.stale ? ' • <b>not heard from</b>' : ''}${d.position ? ` • 📍 ${posStale(d.position, now) ? '<b>' : ''}position ${age(d.position.timestamp)}${posStale(d.position, now) ? '</b>' : ''}` : ''}</span>${jobMenu(d)}</div>`).join('') || '<p class="muted">No phones yet. Tap <b>Add people</b> to show the join code.</p>';
     // Redrawn only when something changed, and never while a job menu is open (it would close under the finger).
     const ph = $('phones');
     if (ph._html !== phonesHtml && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('ph-job'))) { ph._html = phonesHtml; ph.innerHTML = phonesHtml; }
+    // Wall display: one line, not half-hidden boxes.
+    const team0 = devs.filter(d => !d.commander), quiet0 = team0.filter(d => d.stale), help0 = devs.filter(sos);
+    $('phones-wall').innerHTML = `${team0.length} phone${team0.length === 1 ? '' : 's'}` + (quiet0.length ? `, <b>${quiet0.length} silent: ${quiet0.slice(0, 8).map(d => esc(phoneName(d))).join(', ')}${quiet0.length > 8 ? ` +${quiet0.length - 8} more` : ''}</b>` : team0.length ? ', all reporting' : '') + (help0.length ? `. <b>🆘 ${help0.map(d => esc(phoneName(d))).join(', ')}</b>` : '');
     renderPeople(devs);
     setText('phones-note', `${devs.length} phone${devs.length === 1 ? '' : 's'}; red = no report for 5 minutes${devs.some(d => d.position) ? ' • 📍 = shares its position (opt-in on the phone)' : ''}`);
     renderSos(devs);
@@ -488,11 +514,14 @@ function render(opts) {
     byUid.forEach(g => { g.parts.sort((a, b) => a.k - b.k); att.push({ k: g.k, w: g.w, r: g.r, t: g.parts.map(p => p.t).join(' • ') }); });
     att.sort((a, b) => a.k - b.k || (b.w || 0) - (a.w || 0));
     // At 3,000 casualties this list could hold thousands of rows; the first ATT_MAX are drawn (most urgent first).
-    const attShown = att.slice(0, ATT_MAX);
-    $('attention').innerHTML = att.length ? `<div class="att">${attShown.map(a => `<div class="att-row k${a.k}" data-act="openPatient" data-uid="${esc(a.r.uid)}" role="button" tabindex="0">${cat(a.r.category)}<span class="id">${esc(shortId(a.r.id))} ${toolChip(a.r)}</span><span class="why"><b>${a.t}</b><span>${stageTag(a.r)} ${esc(place(a.r) || 'no place recorded')}</span></span><span class="age">${age(a.r.updatedAt || a.r.reportedAt)}</span></div>`).join('')}${att.length > attShown.length ? `<p class="muted">…and ${att.length - attShown.length} more. Use the casualty list to see them all.</p>` : ''}</div>` : '<div class="all-clear">Nothing outstanding</div>';
+    const wall = document.body.classList.contains('wall');
+    const attShown = att.slice(0, attAll || wall ? ATT_MAX : ATT_FIRST);
+    $('attention').innerHTML = att.length ? `<div class="att">${attShown.map(a => `<div class="att-row k${a.k}" data-act="openPatient" data-uid="${esc(a.r.uid)}" role="button" tabindex="0">${cat(a.r.category)}<span class="id">${esc(shortId(a.r.id))} ${toolChip(a.r)}</span><span class="why"><b>${a.t}</b><span>${stageTag(a.r)} ${esc(place(a.r) || 'no place recorded')}</span></span><span class="age">${age(a.r.updatedAt || a.r.reportedAt)}</span></div>`).join('')}${!wall && att.length > ATT_FIRST ? `<button type="button" class="btn small sec att-more-btn" data-act="toggleAttention">${attAll ? 'Show fewer' : `Show all ${att.length}`}</button>` : ''}${attAll && att.length > attShown.length ? `<p class="muted">…and ${att.length - attShown.length} more. Use the casualty list to see them all.</p>` : ''}</div>` : '<div class="all-clear">Nothing outstanding</div>';
     setText('attention-note', att.length ? `${att.length} casualt${att.length === 1 ? 'y' : 'ies'} • most urgent and longest waiting first${att.length > attShown.length ? ` • first ${attShown.length} shown` : ''}` : 'overdue checks, long waits, tourniquets, high risk');
+    if (wall) fitWallAttention(att.length);
     // table
-    const vis = visibleRecords();
+    const found = foundRecords();
+    const vis = found || visibleRecords();
     // Only the first rows are drawn (3,000 rows made the page freeze on each refresh); more on request.
     const shownRows = vis.slice(0, tableLimit);
     const rowsHtml = shownRows.map(r => {
@@ -503,12 +532,13 @@ function render(opts) {
         const re = rs.state === 'na' ? '—' : rs.state === 'overdue' ? `<b style="color:#DA291C">${Math.round(rs.overdueMs / 60000) < 1 ? 'Due now' : `Overdue ${Math.round(rs.overdueMs / 60000)} min`}</b>` : rs.state === 'due-soon' ? `Due soon (${hm(rs.dueAt)})` : `Due ${hm(rs.dueAt)}`;
         const fresh = !r.evacuated && (now - (r.updatedAt || r.reportedAt || 0)) < 90000;
         return `<tr class="pt ${r.evacuated ? 'evac' : ''}${rs.state === 'overdue' && !r.evacuated ? ' overdue' : ''}${fresh ? ' fresh' : ''}" data-act="openPatient" data-uid="${esc(r.uid)}" tabindex="0"><td><span class="id">${esc(r.id)}</span>${r.cardNo ? `<div><b>Card ${esc(r.cardNo)}</b></div>` : ''}<div class="muted">${hm(r.timestamp)}${r.highRisk ? ' • <span class="flag">HIGH RISK</span>' : ''}${r.evacuated ? ' • evacuated' + (r.evacDest ? ' to ' + esc(r.evacDest) : '') : ''}</div></td>` +
-            `<td>${cat(r.category)}<div style="margin-top:4px">${toolChip(r)}</div></td><td>${stageTag(r)}${r.evacuated ? ` <b>${esc(r.evacDest || 'destination not recorded')}</b>${r.evacVehicle ? ' <span class="muted">' + esc(r.evacVehicle) + '</span>' : ''}` : r.atCcs && r.ccsAt ? ` <span class="muted">since ${hm(r.ccsAt)}</span>` : ''}<div>${esc(place(r) || '—')}</div>${grid ? `<div class="muted">${esc(grid)}${l.acc ? ' ±' + Math.round(l.acc) + ' m' : ''}</div>` : '<div class="muted">no position</div>'}</td>` +
-            `<td>${ints || '<span class="muted">none</span>'}</td><td>${re}</td><td>${esc(r.triager || '')}<div class="muted">${esc(r.reportedBy || '')}${r.firstReportedBy && r.reportedBy && r.firstReportedBy !== r.reportedBy ? ' (first sent by ' + esc(r.firstReportedBy) + ')' : ''} • ${age(r.updatedAt || r.reportedAt)}</div></td></tr>`;
-    }).join('') + (vis.length > shownRows.length ? `<tr class="more-rows"><td colspan="6"><button type="button" class="btn small sec" data-act="moreRows">Show ${Math.min(TABLE_STEP, vis.length - shownRows.length)} more</button> <button type="button" class="btn small sec" data-act="allRows">Show all ${vis.length}</button> <span class="muted">${vis.length - shownRows.length} not shown (slow on big incidents)</span></td></tr>` : '');
+            `<td>${cat(r.category)}<div style="margin-top:4px">${toolChip(r)}</div></td><td>${stageTag(r)}${r.evacuated ? ` <b>${esc(r.evacDest || 'destination not recorded')}</b>${r.evacVehicle ? ' <span class="muted">' + esc(r.evacVehicle) + '</span>' : ''}` : r.atCcs && r.ccsAt ? ` <span class="muted">since ${hm(r.ccsAt)}</span>` : ''}<div>${esc(place(r) || '—')}</div>${grid ? `<div class="muted grid-ref">${esc(grid)}${l.acc ? ' ±' + Math.round(l.acc) + ' m' : ''}</div>` : '<div class="muted">no position</div>'}</td>` +
+            `<td>${ints || '<span class="muted">none</span>'}</td><td>${re}<div class="muted">${esc(r.triager || '')} ${esc(r.reportedBy || '')}${r.firstReportedBy && r.reportedBy && r.firstReportedBy !== r.reportedBy ? ' (first sent by ' + esc(r.firstReportedBy) + ')' : ''} • ${age(r.updatedAt || r.reportedAt)}</div></td></tr>`;
+    }).join('') + (vis.length > shownRows.length ? `<tr class="more-rows"><td colspan="5"><button type="button" class="btn small sec" data-act="moreRows">Show ${Math.min(TABLE_STEP, vis.length - shownRows.length)} more</button> <button type="button" class="btn small sec" data-act="allRows">Show all ${vis.length}</button> <span class="muted">${vis.length - shownRows.length} not shown (slow on big incidents)</span></td></tr>` : '');
     const rowsEl = $('rows');
     if (rowsEl._html !== rowsHtml) { rowsEl._html = rowsHtml; rowsEl.innerHTML = rowsHtml; }
-    setText('list-note', `${vis.length} in this view${vis.length > shownRows.length ? `, first ${shownRows.length} shown` : ''}, priority first • tap a row for full details • highlighted = updated in the last 90 s`);
+    if (!vis.length && found) rowsEl.innerHTML = rowsEl._html = `<tr><td colspan="5">No casualty matches "${esc(tableFind.trim())}". The commander screen has only what phones have sent.</td></tr>`;
+    setText('list-note', `${found ? `${vis.length} of ${all.length} match, all stages` : `${vis.length} in this view`}${vis.length > shownRows.length ? `, first ${shownRows.length} shown` : ''}, priority first • tap a row for full details • highlighted = updated in the last 90 s`);
     if (openUid) renderPatient(byUid(openUid));
     renderLegend();
     if (!sameData || !map) renderMap(vis);
@@ -610,6 +640,13 @@ function sectorGroups() {
 // The commander's own phone is not counted: the commander is the one sending the prompt.
 function promptTargets(groups) { return (data.devices || []).filter(d => !d.commander && MITTLib.policyPromptApplies(groups, { role: d.userRole, sector: d.sector })); }
 function phonesIn(group) { return promptTargets([group]).length; }
+// How many phones a decision has reached. Phones on an older version do not say, so they are counted apart.
+function reachedText(at, devs, noun) {
+    if (demo) return '';
+    const say = devs.filter(d => d.policyAt !== undefined), got = say.filter(d => d.policyAt >= at).length, old = devs.length - say.length;
+    if (!devs.length) return `No ${noun}s reporting.`;
+    return `${got} of ${devs.length} ${noun}${devs.length === 1 ? '' : 's'} ha${got === 1 ? 's' : 've'} it${old ? ` (${old} on an older app version cannot say)` : ''}.`;
+}
 function renderDecisions() {
     const box = $('decisions');
     if (!box || !data) return;
@@ -620,6 +657,11 @@ function renderDecisions() {
         `<p class="muted" style="margin:4px 0">Not nationally signed off. While off, clinicians' phones do not offer it. Allow it only on a senior clinical decision, and record who made it.</p>` +
         (can ? (hold ? `<button type="button" class="btn small sec" data-act="setP1Hold" data-on="0">Withdraw P1 Hold</button>` : `<div class="row"><input type="text" id="p1hold-by" maxlength="80" placeholder="Decision by (name and role)" aria-label="P1 Hold decision by"><button type="button" class="btn small" data-act="setP1Hold" data-on="1">Allow P1 Hold</button></div>`) : '') + `</div>`;
     const m = p.mitt;
+    const clinicians = (data.devices || []).filter(d => !d.commander && d.userRole === 'HCP');
+    const holdReach = hold ? reachedText(hold.at, clinicians, "clinician's phone") : '';
+    const target = m ? promptTargets(m.groups) : [];
+    const targetHcp = target.filter(d => d.userRole === 'HCP');
+    const mittReach = m && !demo ? `${reachedText(m.at, target, 'phone')}${targetHcp.length ? ` ${targetHcp.filter(d => d.toolMode === 'MITT').length} of ${targetHcp.length} clinician${targetHcp.length === 1 ? '' : 's'} set to MITT.` : ''}` : '';
     const groups = sectorGroups();
     const opt = (g, label) => `<label><input type="checkbox" class="mitt-grp" value="${esc(g)}"> ${esc(label)} <span class="muted">(${phonesIn(g)} phone${phonesIn(g) === 1 ? '' : 's'})</span></label>`;
     const mittHtml = `<div class="dec"><h3>Tell clinicians to use MITT</h3><div class="state">${m ? `Prompt sent ${hm(m.at)} to ${esc(m.groups.map(MITTLib.policyGroupLabel).join(', '))}${m.by ? ' by ' + esc(m.by) : ''}` : 'No prompt sent. Phones use TST unless a clinician switches.'}</div>` +
@@ -632,7 +674,8 @@ function renderDecisions() {
     const DEC = { 'p1hold-on': 'P1 Hold allowed', 'p1hold-off': 'P1 Hold withdrawn', mitt: 'MITT prompt sent', marks: 'Map markings changed', 'duress-cleared': 'Call for help cleared', job: 'Job given' };
     const log = (data.decisions || []).slice(-8).reverse();
     const logHtml = log.length ? `<div class="dec"><h3>Decision log</h3><ul class="dec-log">${log.map(d => `<li>${hm(d.at)} ${esc(DEC[d.what] || d.what)}${d.what === 'duress-cleared' && d.triager ? ' (' + esc(d.triager) + ')' : ''}${d.what === 'job' ? ': ' + esc(d.triager || d.device || '') + ' → ' + esc(d.job || 'Not assigned yet') : ''} — ${esc(d.by || 'not recorded')}</li>`).join('')}</ul></div>` : '';
-    const html = holdHtml + mittHtml + logHtml;
+    const reach = t => t ? `<p class="dec-reach" style="margin:4px 0; font-weight:700;">📱 ${esc(t)}</p>` : '';
+    const html = holdHtml.replace('</div>', '</div>' + reach(holdReach)) + mittHtml.replace('</div>', '</div>' + reach(mittReach)) + logHtml;
     if (box._html === html) return;
     box._html = html;
     box.innerHTML = html;
@@ -737,7 +780,8 @@ function tourniquetSince(r) {
 }
 function detectAlerts(records, devices, now) {
     const seen = ALERTS.seen;
-    const next = { r: {}, d: {} };
+    const mt = data && data.methane && data.methane.timestamp || 0;
+    const next = { r: {}, d: {}, m: mt };
     const fresh = [];
     records.forEach(r => {
         const prev = seen && seen.r[r.uid];
@@ -762,6 +806,7 @@ function detectAlerts(records, devices, now) {
         // A call for help sounds even on the first load (the screen may have been opened because of it); the same call is not repeated.
         if (help && !(prev && prev.help === help)) fresh.push({ red: true, sos: true, msg: `🆘 ${esc(d.triager || d.deviceId)} needs help`, sub: `${esc(posText(d.duress.position || d.position))} • called at ${hm(help)} • the red banner above stays until it is cleared` });
     });
+    if (seen && mt && mt !== seen.m) fresh.push({ red: false, act: 'showMethane', msg: `METHANE ${seen.m ? 'updated' : 'received'}${data.methane.by ? ' from ' + esc(data.methane.by) : ''}`, sub: esc([data.methane.m, data.methane.e].filter(Boolean).join(' • ').slice(0, 120)) });
     ALERTS.seen = next;
     if (!fresh.length) return;
     fresh.forEach(a => { a.id = ++ALERTS.id; a.at = now; ALERTS.list.unshift(a); });
@@ -885,7 +930,7 @@ function renderAlerts(newIds) {
     const ALERTS_SHOWN = 4;
     const shown = ALERTS.expanded ? ALERTS.list : ALERTS.list.filter((a, i) => i < ALERTS_SHOWN || a.sos);
     const hidden = ALERTS.list.length - shown.length;
-    box.innerHTML = shown.map(a => `<div class="alert${a.red ? ' red' : ''}${isNew(a.id) ? ' new' : ''}"${a.uid ? ` data-act="openPatient" data-uid="${esc(a.uid)}" role="button" tabindex="0"` : ''}><span>${a.red ? '🔴' : '🟠'}</span><span class="msg">${a.msg}<small>${a.sub || ''}</small></span><span class="when">${hm(a.at)}</span><button type="button" class="x" title="Dismiss" data-act="dismissAlert" data-id="${a.id}" aria-label="Dismiss">✕</button></div>`).join('') +
+    box.innerHTML = shown.map(a => `<div class="alert${a.red ? ' red' : ''}${isNew(a.id) ? ' new' : ''}"${a.uid ? ` data-act="openPatient" data-uid="${esc(a.uid)}" role="button" tabindex="0"` : a.act ? ` data-act="${a.act}" role="button" tabindex="0"` : ''}><span>${a.red ? '🔴' : '🟠'}</span><span class="msg">${a.msg}<small>${a.sub || ''}</small></span><span class="when">${hm(a.at)}</span><button type="button" class="x" title="Dismiss" data-act="dismissAlert" data-id="${a.id}" aria-label="Dismiss">✕</button></div>`).join('') +
         `<div class="alerts-foot">${hidden > 0 ? `<button type="button" class="btn small sec" data-act="toggleAlerts">Show ${hidden} more</button> ` : ALERTS.expanded && ALERTS.list.length > ALERTS_SHOWN ? `<button type="button" class="btn small sec" data-act="toggleAlerts">Show fewer</button> ` : ''}<button type="button" class="btn small sec" data-act="dismissAlert">Clear all</button></div>`;
     box.classList.remove('hidden');
 }
@@ -1023,7 +1068,7 @@ function renderActivity(all, now) {
     const longest = p1Field.reduce((m, r) => Math.max(m, now - ([r.timestamp, r.createdAt].find(timeOk) || now)), 0);
     box.innerHTML = `<div class="act-fig"><b>${last10}</b><span>new in the last 10 min</span></div>` +
         `<div class="act-fig"><b>${p1Field.length ? mins(longest) : '—'}</b><span>longest wait, P1 in the field</span></div>` +
-        `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="New casualties every 5 minutes since ${hm(from)}; red = P1">${svg}</svg><span class="muted act-cap">New casualties every 5 minutes, ${hm(from)} to now (red: P1)</span>`;
+        `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="New casualties every 5 minutes since ${hm(from)}; red = P1">${svg}</svg><span class="muted act-cap">New casualties every 5 minutes, ${hm(from)} to now (red: P1). Tallest bar: ${max}.</span>`;
 }
 // One line the commander can read over the radio or paste into a log or message (v0.22.0).
 function sitrepText() {
@@ -1288,7 +1333,9 @@ function exportCsv() {
 }
 // ---------- Clicks, changes and keys: one listener each, no inline handlers ----------
 const ACTIONS = {
-    addPeople, closePeople, copySitrep, refreshNow, toggleWall, toggleFullscreen, toggleSound, unlockSound, printSummary, signOut, signIn, fitMap, exportCsv, startMarking,
+    addPeople, closePeople, copySitrep, refreshNow, toggleWall, toggleFullscreen, toggleSound, unlockSound, printSummary, signIn,
+    signOut: async () => { if (demo || await ask({ title: 'Sign out of this screen?', message: 'You need the incident code and PIN to come back. The incident carries on.', okLabel: 'Sign out', cancelLabel: 'Stay' })) signOut(); },
+    fitMap, exportCsv, startMarking,
     showPatientOnMap, closePatient, addHospitalRow, toggleAlerts,
     exportFile: (t) => exportFile(t.getAttribute('data-arg')),
     setStageFilter: (t) => setStageFilter(t.getAttribute('data-stage')),
@@ -1302,6 +1349,8 @@ const ACTIONS = {
     dismissAlert: (t) => dismissAlert(t.hasAttribute('data-id') ? Number(t.getAttribute('data-id')) : undefined),
     toggleTimeline: () => { timelineAll = !timelineAll; renderTimeline((data && data.records) || []); },
     moreRows: () => { tableLimit += TABLE_STEP; render({ sameData: true }); },
+    toggleAttention: () => { attAll = !attAll; render({ sameData: true }); },
+    showMethane: () => { const c = $('methane-card'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     allRows: () => { tableLimit = Infinity; render({ sameData: true }); },
 };
 document.addEventListener('click', e => {
@@ -1313,6 +1362,7 @@ document.addEventListener('click', e => {
     if (t.tagName === 'A') e.preventDefault();
     ACTIONS[t.getAttribute('data-act')](t, e);
 });
+document.addEventListener('input', e => { if (e.target === $('tbl-find')) { tableFind = e.target.value; tableLimit = TABLE_STEP; render({ sameData: true }); } });
 document.addEventListener('change', e => {
     if (e.target === $('mark-type')) markTypeChanged();
     else if (e.target === $('show-evac')) render();
