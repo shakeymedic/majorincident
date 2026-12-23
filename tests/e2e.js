@@ -2918,6 +2918,59 @@ async function test(name, fn) {
         assert.strictEqual(await G.isVisible('.btn-next'), true);
         await G._ctx.close();
     });
+    await test('committee C: Not breathing is decided directly by a clinician or re-asked if now breathing; a less urgent re-triage is checked once', async () => {
+        const G = await device('NbC');
+        await setup(G, 'NbC');
+        const nb = () => G.evaluate(() => { pendingReTriageUid = null; initiateTriage('TST'); [false, false, false, false].forEach(a => handleAnswer(a)); });
+        const cat = () => G.evaluate(() => currentEntry().category);
+        // Clinician: P1 directly
+        await nb();
+        assert.strictEqual(await G.isVisible('#btn-mitt-now'), false);
+        await G.evaluate(() => openReassessModal());
+        assert.strictEqual(await G.isVisible('#reassess-usual'), false);
+        await G.click('#nb-p1');
+        assert.strictEqual(await cat(), 'P1');
+        // Clinician: re-triage from anywhere leads to the same choice; Dead asks for the time and stores the date
+        await nb();
+        await G.evaluate(() => mittThisPatient());
+        await page_visible(G, '#nb-dead');
+        await G.click('#nb-dead');
+        await page_visible(G, '#tod-modal');
+        await G.evaluate(() => confirmDeath('now'));
+        assert.strictEqual(await cat(), 'DEAD');
+        assert.match(await G.evaluate(() => currentEntry().tod), /^\d\d:\d\d \d\d\/\d\d\/\d{4}$/);
+        assert.strictEqual(await G.evaluate(() => auditLog.filter(a => a.action === 'NOT_BREATHING_DECISION').length), 2);
+        // Less urgent: asked once; No keeps the old category, Yes saves and records it
+        await G.evaluate(() => { initiateTriage('TST'); [false, true].forEach(a => handleAnswer(a)); });
+        assert.strictEqual(await cat(), 'P1');
+        const uid = await G.evaluate(() => currentEntry().uid);
+        const now = () => G.evaluate(u => incidentLog[indexByUid(u)].category, uid);
+        await G.evaluate(() => { reTriage(); initiateTriage('TST'); handleAnswer(true); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        assert.match(await G.textContent('#confirm-modal'), /P1 to P3: is that right\?/);
+        assert.strictEqual(await now(), 'P1');
+        await answerDialog(G, false);
+        await G.waitForTimeout(100);
+        assert.strictEqual(await now(), 'P1');
+        assert.ok(await G.isVisible('#question-screen'));
+        await G.evaluate(() => handleAnswer(true));
+        await answerDialog(G, true);
+        await G.waitForFunction(u => incidentLog[indexByUid(u)].category === 'P3', uid);
+        assert.ok(await G.evaluate(() => auditLog.some(a => a.action === 'RETRIAGE_COMPLETE' && /less urgent, confirmed/.test(a.details))));
+        // Non-medical: two choices; "now breathing" goes through the questions and may change the category, once
+        await nb();
+        await G.evaluate(() => { userRole = 'NON_HCP'; renderResultScreen(currentEntry()); openReassessModal(); });
+        await G.click('#nb-still');
+        assert.strictEqual(await cat(), 'NOT_BREATHING');
+        await G.evaluate(() => openReassessModal());
+        await G.click('#nb-now');
+        await page_visible(G, '#question-screen');
+        await G.evaluate(() => [false, false, false, true].forEach(a => handleAnswer(a)));
+        assert.strictEqual(await cat(), 'P1');
+        await nb();
+        assert.strictEqual(await G.evaluate(() => { reTriage(); return pendingReTriageUid; }), null, 'plain re-triage still needs a clinician');
+        await G._ctx.close();
+    });
     await test('committee C: dates on old records, a readable print with a training mark, and casualty numbers in Settings', async () => {
         const G = await device('PrintC');
         await setup(G, 'PrintC');

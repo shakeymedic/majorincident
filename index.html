@@ -1566,11 +1566,24 @@
         <h3 id="reassess-title" style="margin-top:0; color:var(--nhs-blue);">Reassess Patient</h3>
         <p id="reassess-summary" style="font-weight:bold;"></p>
         <p id="reassess-hcp-note" class="alert-card" style="display:none;"></p>
+        <div id="reassess-nb-hcp" style="display:none;">
+            <p>After a full assessment, what is your decision?</p>
+            <button type="button" class="btn btn-danger" id="nb-p1" onclick="decideNotBreathing('P1')">Viable: P1</button>
+            <button type="button" class="btn" id="nb-dead" style="background:#000; color:#fff;" onclick="decideNotBreathing('DEAD')">Dead (asks for the time)</button>
+            <button type="button" class="btn btn-secondary" id="nb-later" onclick="submitReassessment('unchanged')">No decision yet: keep as Not breathing</button>
+        </div>
+        <div id="reassess-nb-tst" style="display:none;">
+            <p>Are they breathing now?</p>
+            <button type="button" class="btn btn-secondary" id="nb-still" onclick="submitReassessment('unchanged')">Still not breathing</button>
+            <button type="button" class="btn btn-primary" id="nb-now" onclick="nowBreathing()">Now breathing: answer the questions again</button>
+        </div>
+        <div id="reassess-usual">
         <p style="font-size:0.9rem;">How are they now? <b>Worsened:</b> you answer the triage questions again straight away. <b>Improved or unchanged:</b> this is noted and the next check is timed again; the category stays. To change the category of someone who is better, use ↻ Re-triage (under ☰ More).</p>
         <div class="modal-actions" style="margin-bottom:1rem;">
             <button class="btn btn-secondary" style="background:var(--nhs-green);" onclick="submitReassessment('improved')">↑ Improved</button>
             <button class="btn btn-secondary" style="background:#666;" onclick="submitReassessment('unchanged')">= Unchanged</button>
             <button class="btn btn-danger" onclick="submitReassessment('worsened')">↓ Worsened</button>
+        </div>
         </div>
         <button class="btn btn-secondary" onclick="closeReassessModal()">Cancel</button>
     </div>
@@ -3829,6 +3842,7 @@
         $('oh-primary').textContent = id === 'result-screen' ? 'Next casualty' : 'Triage';
         // A pending re-triage / correction never lingers: leaving the relevant screens cancels it.
         if (pendingReTriageUid && id !== 'home-screen' && id !== 'question-screen') pendingReTriageUid = null;
+        if (id !== 'question-screen') nowBreathingUid = null;
         if (pendingCorrectionUid && id !== 'question-screen') pendingCorrectionUid = null;
         if (id === 'home-screen') renderHomeAlerts();
         if (!pendingReTriageUid && !pendingCorrectionUid && id !== 'result-screen' && id !== 'question-screen') setFromLog(false);   // finished with the log
@@ -3887,6 +3901,15 @@
     function flowFor(tool) { return tool === 'TST' ? tstFlow : mittFlow; }
     function outcomeFor(tool, stepId, answer) { return tool === 'TST' ? MITTLib.tstNext(stepId, answer) : MITTLib.mittNext(stepId, answer); }
     function startFlow(startStepId) {
+        // A clinician re-triaging someone Not breathing decides P1 or Dead directly, whichever way they got here.
+        const nbIdx = !startStepId && pendingReTriageUid && userRole === 'HCP' ? indexByUid(pendingReTriageUid) : -1;
+        if (nbIdx > -1 && incidentLog[nbIdx].category === 'NOT_BREATHING') {
+            pendingReTriageUid = null;
+            currentLogIndex = nbIdx;
+            renderResultScreen(incidentLog[nbIdx], { reopened: true });
+            openReassessModal();
+            return;
+        }
         // A new patient's ID is noted until the triage is saved or cancelled, so a reload cannot lose it
         // silently or give the same ID to the next casualty (v0.19.4 retest).
         if (!pendingReTriageUid && !pendingCorrectionUid) ls('mit_triage_open', JSON.stringify({ id: currentPatientId, tool: currentTool, at: Date.now() }));
@@ -4087,7 +4110,20 @@
         saveState(); updateDashboard();
         if (entry === currentEntry()) renderResultScreen(entry, { keepDetailsOpen: true });
     }
-    function completeLogResult({ category, action, reason, tod }) {
+    function completeLogResult({ category, action, reason, tod, lowerOk }) {
+        // A re-triage to a less urgent category is checked once, in case of a slip (Jake, 23 Dec 2026).
+        const downIdx = !pendingCorrectionUid && pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
+        const URGENCY = { P1: 0, P2: 1, P3: 2 };
+        if (downIdx > -1 && !lowerOk && URGENCY[category] > URGENCY[incidentLog[downIdx].category]) {
+            const e = incidentLog[downIdx], from = e.category, uid = pendingReTriageUid;
+            inAppConfirm({ title: `${catShort(from)} to ${catShort(category)}: is that right?`, message: `${e.id} was ${catShort(from)}. These answers make them less urgent: ${catShort(category)}.`, okLabel: `Yes, ${catShort(category)}`, cancelLabel: 'No, go back' }).then(ok => {
+                if (pendingReTriageUid !== uid) return;
+                if (ok) { completeLogResult({ category, action, reason, tod, lowerOk: true }); return; }
+                logAudit('LESS_URGENT_NOT_SAVED', e.id, `${catShort(from)} -> ${catShort(category)} not confirmed; still ${catShort(from)}`, Date.now(), { uid });
+                if (stepHistory.length) stepHistory.pop();   // stay on the last question
+            });
+            return;
+        }
         const now = Date.now();
         const time = fmtTime(now);
         const targetUid = pendingCorrectionUid || pendingReTriageUid;
@@ -4102,7 +4138,7 @@
             const prev = entry.category;
             // Whatever route led here (scanned tag, typed ID, log), a non-clinician cannot re-triage a casualty out
             // of Not breathing, Dead or P1 Hold.
-            const rt = kind === 'retriage' ? MITTLib.canReTriage(userRole, prev) : MITTLib.canCorrect(userRole, prev, correctionStillLatest(entry));
+            const rt = kind === 'retriage' && nowBreathingUid === entry.uid && prev === 'NOT_BREATHING' ? { ok: true } : kind === 'retriage' ? MITTLib.canReTriage(userRole, prev) : MITTLib.canCorrect(userRole, prev, correctionStillLatest(entry));
             if (!rt.ok && category !== prev) {
                 logAudit('RETRIAGE_REFUSED', entry.id, `${currentTool}: ${catShort(prev)} -> ${catShort(category)} not saved (needs a healthcare professional)`, now, { uid: entry.uid });
                 currentLogIndex = idx;
@@ -4118,7 +4154,7 @@
             if (hadTod && !entry.tod) logAudit('TOD_CLEARED', entry.id, `Time of death ${hadTod} cleared: now ${catShort(category)}`, now, { uid: entry.uid });
             touch(entry, ['category', 'action', 'reason', 'tool', 'tod']);
             currentLogIndex = idx;
-            logAudit(kind === 'correction' ? 'TRIAGE_CORRECTED' : 'RETRIAGE_COMPLETE', entry.id, `${currentTool}: ${catShort(prev)} -> ${catShort(category)} (${reason})${kind === 'correction' ? ' — operator changed last answer' : ''}`, now, { uid: entry.uid });
+            logAudit(kind === 'correction' ? 'TRIAGE_CORRECTED' : 'RETRIAGE_COMPLETE', entry.id, `${currentTool}: ${catShort(prev)} -> ${catShort(category)} (${reason})${kind === 'correction' ? ' — operator changed last answer' : lowerOk ? ' — less urgent, confirmed by the user' : ''}`, now, { uid: entry.uid });
             // Correcting a mis-tap is not the casualty getting worse, so it is not flagged as deteriorating (v0.19.5 test).
             if (kind !== 'correction' && MITTLib.categoryWorsened(prev, category)) { entry.lastDeteriorationAt = now; logAudit('DETERIORATION', entry.id, `Worsened ${catShort(prev)} -> ${catShort(category)}`, now, { uid: entry.uid }); triggerHaptic('alert'); }
             lastTriagePath = { uid: entry.uid, tool: currentTool, path: stepHistory.slice(), ts: now };
@@ -4220,8 +4256,8 @@
         // TST patients should be reassessed with MITT as soon as possible; a reminder for clinicians (app wording; the
         // earlier "NHS England" credit was not confirmed against a published document, v0.19.9 stress test).
         const tstHcp = userRole === 'HCP' && entry.tool === 'TST' && entry.category !== 'DEAD';
-        $('action-box').textContent = (entry.action || '') + (tstHcp ? ' Reassess with MITT as soon as possible.' : '');
-        $('btn-mitt-now').style.display = tstHcp ? 'block' : 'none';
+        $('action-box').textContent = (entry.action || '') + (tstHcp && entry.category !== 'NOT_BREATHING' ? ' Reassess with MITT as soon as possible.' : '');
+        $('btn-mitt-now').style.display = tstHcp && entry.category !== 'NOT_BREATHING' ? 'block' : 'none';
         const promptBox = $('clinical-prompts');
         const prompts = clinicalPrompts[entry.reason];
         clearChildren(promptBox);
@@ -4281,7 +4317,7 @@
         clearChildren(box);
         if (entry.category === 'NOT_BREATHING') {
             const card = el('div', { className: 'alert-card' }, [el('h4', { text: 'Needs healthcare reassessment' }), 'Triaged Not Breathing (TST). A healthcare responder must reassess as soon as possible and set the category (e.g. Dead or P1).']);
-            if (userRole === 'HCP') card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Change category now', onclick: () => { openSection('sec-category', true); setTimeout(() => $('p-cat-override').focus(), 150); } }));
+            if (userRole === 'HCP') card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Decide now: P1 or Dead', onclick: openReassessModal }));
             box.appendChild(card);
         }
         const dups = duplicateIdSet();
@@ -4729,11 +4765,39 @@
         const status = MITTLib.reassessmentStatus(e, Date.now(), reassessIntervals);
         setText('reassess-summary', `${e.id} — ${catShort(e.category)}${status.dueAt ? ` (due ${fmtTime(status.dueAt)})` : ''}`);
         const note = $('reassess-hcp-note');
-        if (e.category === 'NOT_BREATHING') { note.style.display = 'block'; note.textContent = userRole === 'HCP' ? 'After reassessing, set the new category (e.g. Dead or P1) under "Change category".' : 'This patient needs a healthcare responder. Record your check, and ask a clinician to reassess.'; }
+        if (e.category === 'NOT_BREATHING') { note.style.display = userRole === 'HCP' ? 'none' : 'block'; note.textContent = 'This patient needs a healthcare responder. Record your check, and ask a clinician to reassess.'; }
         else note.style.display = 'none';
+        // Not breathing (Jake, 23 Dec 2026): a clinician decides P1 or Dead after a full assessment, with no MITT
+        // questions; anyone else says whether the casualty is still not breathing or is breathing now.
+        const nb = e.category === 'NOT_BREATHING';
+        $('reassess-nb-hcp').style.display = nb && userRole === 'HCP' ? '' : 'none';
+        $('reassess-nb-tst').style.display = nb && userRole !== 'HCP' ? '' : 'none';
+        $('reassess-usual').style.display = nb ? 'none' : '';
         $('reassess-modal').style.display = 'flex';
     }
     function closeReassessModal() { $('reassess-modal').style.display = 'none'; }
+    function decideNotBreathing(cat) {
+        const e = currentEntry();
+        if (!e || e.category !== 'NOT_BREATHING' || userRole !== 'HCP') return;
+        closeReassessModal();
+        logAudit('NOT_BREATHING_DECISION', e.id, `Clinician's decision after assessment: ${catShort(cat)}`, Date.now(), { uid: e.uid });
+        $('p-cat-override').value = cat;
+        onCategoryOverride();   // the same checks, history, audit and time-of-death box as a change by hand
+        if (cat === 'P1') showToast(`${e.id} is now P1. Change the tag on the casualty.`, { long: true });
+    }
+    // The one way a non-medical user may move a casualty on from Not breathing: they are breathing, so the questions
+    // are asked again. It holds for this one re-triage only.
+    let nowBreathingUid = null;
+    function nowBreathing() {
+        const e = currentEntry();
+        if (!e || e.category !== 'NOT_BREATHING') return;
+        closeReassessModal();
+        commitDirtyFields('Now breathing');
+        logAudit('NOW_BREATHING', e.id, 'Reported breathing at reassessment; triage questions asked again', Date.now(), { uid: e.uid });
+        nowBreathingUid = e.uid;
+        pendingCorrectionUid = null; pendingReTriageUid = e.uid;
+        initiateTriage('TST');
+    }
     function submitReassessment(outcome) {
         const old = currentEntry();
         if (!old) return;
