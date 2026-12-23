@@ -28,6 +28,10 @@
     :root {
         --nhs-blue: #005EB8;
         --nhs-dark-blue: #003087;
+        /* Fills carry white text, so they stay dark in night mode; the --nhs colours are for text and lines. */
+        --fill-blue: #005EB8;
+        --fill-green: #007F3B;
+        --fill-red: #DA291C;
         --nhs-green: #007F3B;
         --nhs-red: #DA291C;
         --nhs-yellow: #FAE100;
@@ -43,6 +47,7 @@
 
     body.night-mode {
         --nhs-blue: #4a9fff;
+        --fill-blue: #1a5c9e;
         --nhs-dark-blue: #002966;
         --nhs-green: #00b35a;
         --nhs-red: #ff5a4d;
@@ -59,7 +64,8 @@
     body.night-mode .modal-overlay { background: rgba(0,0,0,0.95); }
     body.night-mode .modal-box { border: 1px solid #2c2c2e; }
     body.night-mode .btn-primary { background-color: #1f6fbf; }
-    body.night-mode .btn-secondary { background-color: #5a6772; }
+    body.night-mode .btn-secondary { background-color: #4a5560; }
+    body.night-mode header { background-color: #0b2a4a; }
 
     /* Gloved-use mode: oversize taps, no thin borders, high contrast */
     body.gloved .btn { padding: 1.9rem 1.4rem; font-size: 1.4rem; min-height: 84px; border: 2px solid rgba(0,0,0,0.2); }
@@ -138,7 +144,7 @@
     }
 
     header {
-        background-color: var(--nhs-blue);
+        background-color: var(--fill-blue);
         color: white;
         padding: 0.8rem 1rem;
         /* iPhone notch / Dynamic Island when installed to the home screen (status bar is translucent). */
@@ -220,11 +226,11 @@
     .dashboard.expanded .dash-label { font-size: 0.85rem; display: block; text-transform: uppercase; }
     .dashboard.expanded .dash-sub { font-size: 0.75rem; font-weight: normal; display: block; opacity: 0.9; margin-top: 2px; }
 
-    .dash-p1 { background: var(--nhs-red); color: white; }
+    .dash-p1 { background: var(--fill-red); color: white; }
     .dash-p2 { background: var(--nhs-yellow); color: black; }
-    .dash-p3 { background: var(--nhs-green); color: white; }
+    .dash-p3 { background: var(--fill-green); color: white; }
     .dash-dead { background: #333; color: white; }
-    .dash-evac { background: var(--nhs-blue); color: white; grid-column: 1 / -1; }
+    .dash-evac { background: var(--fill-blue); color: white; grid-column: 1 / -1; }
 
     main {
         padding: 1rem;
@@ -253,16 +259,16 @@
         transition: transform 0.1s, opacity 0.1s;
     }
     .btn:active { opacity: 0.9; transform: scale(0.98); }
-    .btn-primary { background-color: var(--nhs-blue); }
-    .btn-yes { background-color: var(--nhs-green); font-size: 1.8rem; height: 110px; display: flex; align-items: center; justify-content: center; }
-    .btn-no { background-color: var(--nhs-red); font-size: 1.8rem; height: 110px; display: flex; align-items: center; justify-content: center; }
+    .btn-primary { background-color: var(--fill-blue); }
+    .btn-yes { background-color: var(--fill-green); font-size: 1.8rem; height: 110px; display: flex; align-items: center; justify-content: center; }
+    .btn-no { background-color: var(--fill-red); font-size: 1.8rem; height: 110px; display: flex; align-items: center; justify-content: center; }
     .btn-secondary { background-color: var(--nhs-grey); }
-    .btn-danger { background-color: var(--nhs-red); }
+    .btn-danger { background-color: var(--fill-red); }
     .btn-nfc { background-color: #5b2c6f; border: 2px solid #8e44ad; }
     .btn-evac { background-color: var(--nhs-dark-blue); border: 2px solid var(--nhs-blue); }
     
     .demo-btn { padding: 0.8rem; font-size: 0.9rem; flex: 1; margin-bottom: 0; background-color: var(--nhs-grey); }
-    .injury-btn { padding: 0.6rem; font-size: 1rem; flex: 1; margin-bottom: 0; background-color: var(--nhs-blue); white-space: nowrap; }
+    .injury-btn { padding: 0.6rem; font-size: 1rem; flex: 1; margin-bottom: 0; background-color: var(--fill-blue); white-space: nowrap; }
 
     .id-mode-btn.active {
         background-color: var(--nhs-dark-blue);
@@ -405,16 +411,16 @@
 
     .hr-badge {
         position: absolute; top: -15px; right: -10px;
-        background: var(--nhs-red); color: white;
+        background: var(--fill-red); color: white;
         font-size: 1rem; padding: 8px 16px;
         border-radius: 20px; border: 3px solid white;
         font-weight: bold; box-shadow: 0 4px 8px rgba(0,0,0,0.3);
         z-index: 2;
     }
 
-    .p1 { background-color: var(--nhs-red) !important; color: white !important; }
+    .p1 { background-color: var(--fill-red) !important; color: white !important; }
     .p2 { background-color: var(--nhs-yellow) !important; color: black !important; }
-    .p3 { background-color: var(--nhs-green) !important; color: white !important; }
+    .p3 { background-color: var(--fill-green) !important; color: white !important; }
     .dead { background-color: #fff !important; color: black !important; border-color: black !important; }
 
     .int-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
@@ -425,7 +431,7 @@
         display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .int-btn::before { content: "○"; font-size: 1.4rem; margin-bottom: 4px; }
-    .int-btn.active { background: var(--nhs-green); border-color: var(--nhs-green); color: white; }
+    .int-btn.active { background: var(--fill-green); border-color: var(--nhs-green); color: white; }
     .int-btn.active::before { content: "✓"; }
     .int-time { display: block; font-size: 0.9rem; font-weight: normal; margin-top: 6px; }
 
@@ -443,7 +449,7 @@
     tr.clickable-row:active { background-color: rgba(0,119,182, 0.2); }
     
     tr.critical-alert td:not(.cat-cell) {
-        background-color: #ffcccc !important; color: #cc0000 !important; font-weight: bold;
+        background-color: #ffcccc !important; color: #a30000 !important; font-weight: bold;
         animation: pulse 2s infinite;
     }
     tr.critical-alert td.cat-cell { outline: 3px solid #cc0000; outline-offset: -3px; }
@@ -457,7 +463,7 @@
     .rs-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:1.15rem; margin:0.2rem 0 0.4rem; flex-wrap:wrap; }
     .rs-action { font-weight:bold; text-align:center; font-size:1rem; color:var(--text-color); margin:0 0 0.6rem; }
     .rs-row { display:flex; gap:8px; margin-bottom:8px; }
-    .btn-next { background:var(--nhs-green); font-size:1.25rem; padding:1rem; margin-bottom:8px; }
+    .btn-next { background:var(--fill-green); font-size:1.25rem; padding:1rem; margin-bottom:8px; }
     /* Buttons that would ignore a tap for the moment (double-tap guard) look dimmed, so a dropped tap is not a mystery. */
     body.tap-wait #question-screen.active .btn-yes, body.tap-wait #question-screen.active .btn-no, body.tap-wait #question-screen.active #btn-under2,
     body.tap-wait #result-screen.active .btn-next { opacity: 0.55; }
@@ -474,7 +480,7 @@
     .rs-row3 .btn, .btn.rs-small { padding:0.75rem 0.4rem; font-size:0.95rem; }
     .risk-toggle { display:flex; align-items:center; gap:10px; font-weight:bold; font-size:0.95rem; line-height:1.15; color:var(--nhs-red); padding:8px 10px; border:2px solid var(--nhs-red); border-radius:10px; background:rgba(218,41,28,0.06); margin-bottom:0.6rem; cursor:pointer; }
     .risk-toggle input { width:30px; height:30px; flex:0 0 auto; }
-    .risk-toggle.on { background:var(--nhs-red); color:#fff; }
+    .risk-toggle.on { background:var(--fill-red); color:#fff; }
     details.rs-sec { border:2px solid rgba(0,94,184,0.35); border-radius:10px; margin-bottom:8px; background:var(--card-bg); }
     details.rs-sec > summary { list-style:none; cursor:pointer; padding:14px 16px; font-weight:bold; font-size:1.1rem; color:var(--nhs-blue); display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; min-height:52px; }
     details.rs-sec > summary::-webkit-details-marker { display:none; }
@@ -547,9 +553,9 @@
     .preview-row .val { flex: 1; font-size: 1rem; word-break: break-word; }
     body.night-mode .preview-row .lbl { color: var(--nhs-yellow); }
     .cat-chip { display: inline-block; padding: 4px 12px; border-radius: 12px; font-weight: bold; font-size: 0.9rem; }
-    .cat-chip.p1 { background: var(--nhs-red); color: white; }
+    .cat-chip.p1 { background: var(--fill-red); color: white; }
     .cat-chip.p2 { background: var(--nhs-yellow); color: black; }
-    .cat-chip.p3 { background: var(--nhs-green); color: white; }
+    .cat-chip.p3 { background: var(--fill-green); color: white; }
     .cat-chip.dead { background: #333; color: white; }
     /* Sr-only utility for offscreen accessible text */
     .sr-only {
@@ -569,6 +575,7 @@
         text-align: center; border-radius: 50px; padding: 16px; position: fixed; z-index: 3000;
         left: 50%; top: 30px; transform: translateX(-50%); font-size: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         opacity: 0; transition: opacity 0.3s, top 0.3s;
+        pointer-events: none;   /* a message never blocks the button under it */
     }
     #toast.show { visibility: visible; opacity: 1; top: calc(50px + env(safe-area-inset-top, 0px)); }
 
@@ -647,12 +654,12 @@
     }
     .reassess-pill.ok { background: #d4edda; color: #155724; }
     .reassess-pill.due-soon { background: #fff3cd; color: #856404; }
-    .reassess-pill.overdue { background: var(--nhs-red); color: white; animation: pulse 2s infinite; }
+    .reassess-pill.overdue { background: #b3190f; color: white; }
     body.night-mode .reassess-pill.ok { background: #14431f; color: #b6f0c2; }
     body.night-mode .reassess-pill.due-soon { background: #4a3c10; color: #ffe59c; }
 
     .deteriorate-flag {
-        background: var(--nhs-red); color: white;
+        background: var(--fill-red); color: white;
         padding: 2px 8px; border-radius: 8px; font-size: 0.8rem; font-weight: bold;
     }
 
@@ -673,15 +680,15 @@
         left: -8px; top: 14px;
         width: 12px; height: 12px;
         border-radius: 50%;
-        background: var(--nhs-blue);
+        background: var(--fill-blue);
         border: 2px solid var(--card-bg);
     }
     .timeline .tl-time { font-size: 0.8rem; color: var(--nhs-grey); display: block; }
     .timeline .tl-label { font-weight: bold; }
     .timeline .tl-detail { font-size: 0.85rem; color: var(--nhs-grey); }
-    .timeline li.kind-injury::before { background: var(--nhs-red); }
-    .timeline li.kind-reassess::before { background: var(--nhs-green); }
-    .timeline li.kind-location::before { background: var(--nhs-blue); }
+    .timeline li.kind-injury::before { background: var(--fill-red); }
+    .timeline li.kind-reassess::before { background: var(--fill-green); }
+    .timeline li.kind-location::before { background: var(--fill-blue); }
     .timeline li.kind-audit::before { background: var(--nhs-grey); }
 
     /* Step-by-step handover screen */
@@ -702,12 +709,12 @@
         margin-bottom: 1rem;
     }
     body.night-mode .all-transfer-card { background: rgba(74,159,255,0.14); border-color: #4a9fff; }
-    .btn-transfer-all { background: var(--nhs-blue); font-size: 1.22rem; padding: 1.5rem; border: 3px solid var(--nhs-dark-blue); }
+    .btn-transfer-all { background: var(--fill-blue); font-size: 1.22rem; padding: 1.5rem; border: 3px solid var(--nhs-dark-blue); }
     .chunk-progress { width: 100%; height: 14px; background: rgba(0,0,0,0.12); border-radius: 999px; overflow: hidden; margin: 10px 0; }
-    .chunk-progress > div { height: 100%; width: 0%; background: var(--nhs-green); transition: width 0.2s ease; }
+    .chunk-progress > div { height: 100%; width: 0%; background: var(--fill-green); transition: width 0.2s ease; }
     .chunk-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap:6px; margin: 10px 0; }
     .chunk-dot { border:1px solid #bbb; border-radius: 6px; padding:6px 2px; text-align:center; font-size:0.75rem; }
-    .chunk-dot.done { background: var(--nhs-green); color:white; border-color: var(--nhs-green); font-weight:bold; }
+    .chunk-dot.done { background: var(--fill-green); color:white; border-color: var(--nhs-green); font-weight:bold; }
     .transfer-methods { display:grid; grid-template-columns:1fr; gap:10px; }
     .transfer-methods .btn { margin-bottom:0; }
 
@@ -790,10 +797,11 @@
     .dashboard:not(.expanded) .dash-num { white-space: nowrap; font-size: 1.05rem; }
     .triage-tag.cat-bg-NOT_BREATHING #tag-text, .triage-tag.cat-bg-P1_HOLD #tag-text { font-size: 3rem; line-height: 1.1; display: block; }
     .triage-tag { overflow-wrap: anywhere; }
+    #result-tag:focus { outline: none; }
 
-    .cat-bg-P1 { background-color: var(--nhs-red) !important; color: #fff !important; }
+    .cat-bg-P1 { background-color: var(--fill-red) !important; color: #fff !important; }
     .cat-bg-P2 { background-color: var(--nhs-yellow) !important; color: #000 !important; }
-    .cat-bg-P3 { background-color: var(--nhs-green) !important; color: #fff !important; }
+    .cat-bg-P3 { background-color: var(--fill-green) !important; color: #fff !important; }
     .cat-bg-NOT_BREATHING { background-color: #A7A9AC !important; color: #000 !important; }
     .cat-bg-DEAD { background-color: #000 !important; color: #fff !important; }
     .cat-bg-P1_HOLD { background-color: #00AEEF !important; color: #fff !important; }
@@ -815,7 +823,7 @@
     /* ---- Usable in seconds: one obvious action per screen ---- */
     .intro-hint { font-size: 1.05rem; margin: 0 0 1rem 0; }
     .intro-options { margin-top: 0.6rem; }
-    .btn-start { background: var(--nhs-green); font-size: 2rem; letter-spacing: 1px; padding: 1.6rem 1rem; min-height: 130px; border: 4px solid #00592a; }
+    .btn-start { background: var(--fill-green); font-size: 2rem; letter-spacing: 1px; padding: 1.6rem 1rem; min-height: 130px; border: 4px solid #00592a; }
     .btn-start span { display: block; font-size: 1rem; font-weight: normal; letter-spacing: 0; margin-top: 4px; }
     .btn-start.mitt-main { background: #A84F00; border-color: #6e3400; }
     .btn-start.retriage { background: #5C2E00; border-color: #2e1700; }
@@ -831,7 +839,8 @@
     .install-banner.show { display: flex; }
     .install-banner span { flex: 1 1 180px; }
     .install-banner .btn { width: auto; margin: 0; padding: 0.6rem 1rem; font-size: 1rem; min-height: 44px; }
-    .offline-status { font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; font-weight: bold; margin-right: 8px; border: 1px solid rgba(255,255,255,0.5); }
+    .offline-status { position: relative; background: transparent; font-family: inherit; cursor: pointer; font-size: 0.8rem; padding: 2px 8px; border-radius: 12px; font-weight: bold; margin-right: 8px; border: 1px solid rgba(255,255,255,0.5); }
+    .offline-status::after { content: ''; position: absolute; left: 0; right: 0; top: -12px; bottom: -12px; }
     .offline-status.ready { color: #ccffcc; border-color: #ccffcc; }
     .offline-status.pending { color: #fff3a8; border-color: #fff3a8; }
     .offline-status.none { color: #ffcccc; border-color: #ffcccc; }
@@ -851,7 +860,7 @@
     /* Guided two-phone handover */
     .handover-steps { list-style: none; padding: 0; margin: 0 0 10px 0; width: 100%; }
     .handover-steps li { padding: 6px 10px; border-radius: 8px; margin-bottom: 4px; background: rgba(0,0,0,0.05); font-size: 0.98rem; }
-    .handover-steps li.now { background: var(--nhs-blue); color: #fff; font-weight: bold; }
+    .handover-steps li.now { background: var(--fill-blue); color: #fff; font-weight: bold; }
     .handover-steps li.done { text-decoration: line-through; opacity: 0.6; }
     .alert-card h4 { margin:0 0 6px 0; }
     .conflict-row { padding:8px 0; border-bottom:1px solid rgba(0,0,0,0.1); }
@@ -989,16 +998,16 @@
     @media (prefers-reduced-motion: reduce) { #duress-btn.live { animation:none; } }
     @media (max-width: 520px) { #header-device, #header-incident:empty { display:none; } .status-bar { padding:0.4rem 0.7rem; font-size:0.8rem; flex-wrap:wrap; row-gap:0.3rem; overflow-x:hidden; } .status-bar .status-item { margin-right:10px; } #gps-indicator, .status-pills { flex-shrink:0; } }
     @media (max-width: 420px) { #header-user { display:none; } }
-    .home-row .home-map { background-color: var(--nhs-green); }
+    .home-row .home-map { background-color: var(--fill-green); }
     @media (max-width: 380px) { .home-row .btn { font-size:0.95rem; padding:0.9rem 0.3rem; } .home-row .btn span { font-size:0.72rem !important; } }
     /* Map screen */
     #map-screen { padding-bottom: 0.5rem; }
     .map-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
     .chip { border:2px solid var(--nhs-blue); background:var(--card-bg); color:var(--nhs-blue); border-radius:999px; padding:8px 10px; font-weight:bold; font-size:0.9rem; white-space:nowrap; min-height:48px; cursor:pointer; font-family:inherit; }
-    .chip.on { background:var(--nhs-blue); color:#fff; }
-    .chip-primary { margin-left:auto; background:var(--nhs-green); border-color:var(--nhs-green); color:#fff; }
+    .chip.on { background:var(--fill-blue); color:#fff; }
+    .chip-primary { margin-left:auto; background:var(--fill-green); border-color:var(--nhs-green); color:#fff; }
     body.night-mode .chip { color:var(--nhs-blue); }
-    body.night-mode .chip.on { color:#fff; }
+    body.night-mode .chip.on { color:#fff; background:var(--fill-blue); }
     .map-pin-banner { display:flex; align-items:center; gap:8px; background:var(--nhs-yellow); color:#000; font-weight:bold; padding:8px 10px; border-radius:8px; margin-bottom:6px; }
     .map-pin-banner span { flex:1; }
     #patient-map { height:auto; flex:1 1 auto; min-height:55vh; border-radius:8px; border:2px solid #ccc; z-index:1; background:#e8ecef; }
@@ -1015,8 +1024,9 @@
     .cl b { font-size:0.95rem; font-weight:900; line-height:1; }
     .cl.cl-evac { opacity:0.6; }
     .cl-cats { display:flex; gap:2px; }
-    .cl-cats i { font-style:normal; font-weight:800; font-size:0.66rem; line-height:1; padding:2px 4px; border-radius:6px; border:1px solid rgba(255,255,255,0.85); }
-    .mk { width:34px; height:34px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:0.72rem; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing:-0.3px; }
+    .cl-cats i { font-style:normal; font-weight:800; font-size:0.8rem; line-height:1; padding:2px 4px; white-space:nowrap; border-radius:6px; border:1px solid rgba(255,255,255,0.85); }
+    .mk b { display:block; font-size:0.95rem; line-height:1; } .mk small { display:block; font-size:0.62rem; line-height:1; }
+    .mk { flex-direction:column; width:40px; height:40px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:0.72rem; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing:-0.3px; }
     .mk.mk-tst { border:3px dashed #222; }
     .mk.mk-evac { opacity:0.55; }
     .mk.mk-ccs { width:40px; height:28px; border-radius:6px; background:#007F3B; color:#fff; font-size:0.8rem; }
@@ -1086,7 +1096,7 @@
     #demo-modal .demo-grid .btn.demo-seen { background: #fff; color: var(--nhs-dark-blue); border: 2px solid var(--nhs-dark-blue); }
     body.night-mode #demo-modal .demo-grid .btn.demo-seen { background: #1b1b1b; color: #fff; border-color: #777; }
     #demo-modal h4 { margin: 5px 0 2px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    #demo-modal .demo-next { background: var(--nhs-green); font-size: 1.1rem; min-height: 56px; }
+    #demo-modal .demo-next { background: var(--fill-green); font-size: 1.1rem; min-height: 56px; }
     #demo-modal .settings-head { margin-bottom: 4px; }
     .demo-guide-btn { background: #fff; color: #000; }
     #demo-modal #demo-restart { white-space: nowrap; background: #fff; color: var(--nhs-dark-blue); border: 2px solid var(--nhs-dark-blue); margin-left: auto; margin-right: 6px; }
@@ -1142,12 +1152,13 @@
     /* Let home and result fill the space under the header, so the big button and the label can grow into it. */
     #home-screen.active, body:not(.gloved) #result-screen.active { flex: 1 0 auto; height: auto; }
     #home-screen > .btn, #home-screen > .home-row, #home-screen > details { margin: 0; }
+    #home-screen > #btn-start-triage { margin-top: auto; }   /* spare space goes above it, so it sits nearer the thumb */
     body:not(.gloved) #btn-start-triage { flex: 1 1 auto; min-height: 104px; max-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     body:not(.gloved) #btn-mitt { flex: 0 1 auto; min-height: 72px; max-height: 120px; }
     .home-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     .home-pair .btn { margin: 0; min-height: 72px; font-size: 1.15rem; font-weight: 800; line-height: 1.2; padding: 0.7rem 0.4rem; }
     .home-pair .btn span { display: block; font-size: 0.85rem; font-weight: 400; margin-top: 3px; line-height: 1.25; }
-    .home-pair .home-handover { background: var(--nhs-blue); color: #fff; border: 3px solid var(--nhs-dark-blue); }
+    .home-pair .home-handover { background: var(--fill-blue); color: #fff; border: 3px solid var(--nhs-dark-blue); }
     .home-pair-small .btn { min-height: 52px; font-size: 1.05rem; font-weight: 700; background: var(--card-bg); color: var(--nhs-blue); border: 2px solid var(--nhs-blue); }
     body.night-mode .home-pair-small .btn { color: var(--nhs-yellow); border-color: var(--nhs-yellow); }
     body.panic .home-pair, body.panic .home-pair-small { display: none !important; }
@@ -1209,7 +1220,7 @@
     body:not(.gloved) #result-screen .triage-tag { flex: 1 1 auto; min-height: 104px; max-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 3.4rem; }
     .rs-main { display: grid !important; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
     .rs-main .btn { margin: 0; min-height: 60px; font-size: 1.1rem !important; font-weight: 800; }
-    .rs-handover { background: var(--nhs-blue); color: #fff; border: 3px solid var(--nhs-dark-blue); }
+    .rs-handover { background: var(--fill-blue); color: #fff; border: 3px solid var(--nhs-dark-blue); }
     .rs-more-btn { background: var(--card-bg); color: var(--nhs-blue); border: 2px solid var(--nhs-blue); }
     body.night-mode .rs-more-btn { color: var(--nhs-yellow); border-color: var(--nhs-yellow); }
     .btn-next { min-height: 64px; font-size: 1.4rem !important; }
@@ -1217,7 +1228,7 @@
     body.panic .rs-main .rs-more-btn { display: none; }
     #result-screen.reopened #rs-hcp-row { order: -1; }
     #result-screen.reopened .rs-head, #result-screen.reopened #result-alerts, #result-screen.reopened .triage-tag, #result-screen.reopened #action-box { order: -2; }
-    #result-screen.reopened #btn-reassess { background: var(--nhs-blue); color: #fff; min-height: 64px; font-size: 1.3rem; font-weight: 800; border: 3px solid var(--nhs-dark-blue); }
+    #result-screen.reopened #btn-reassess { background: var(--fill-blue); color: #fff; min-height: 64px; font-size: 1.3rem; font-weight: 800; border: 3px solid var(--nhs-dark-blue); }
     #result-screen.reopened .btn-next { background: var(--nhs-grey); min-height: 48px; font-size: 1.05rem !important; }
 
 
@@ -1310,10 +1321,12 @@
     .intro-step-label { font-weight: 800; }
     .coach-card ol { margin: 6px 0 4px 1.2rem; padding: 0; }
     .coach-card li { margin: 2px 0; }
+    .id-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+    .id-modes .btn { width: 100%; margin: 0; padding: 0.7rem 0.4rem; font-size: 0.95rem; white-space: normal; }
     .coach-card { position: relative; padding-right: 52px; }
     #home-link-later { display: flex; gap: 10px; }
     #home-link-later:empty { display: none; }
-    #home-link-later .btn { flex: 1 1 0; margin: 0; padding: 0.6rem 0.3rem; font-size: 0.9rem; min-height: 48px; white-space: nowrap; }
+    #home-link-later .btn { flex: 1 1 0; margin: 0; padding: 0.6rem 0.3rem; font-size: 0.9rem; min-height: 48px; }
     #home-link-later { margin-bottom: 0.6rem; }
     .coach-card { font-size: 0.95rem; }
     #home-add-name { background: #fff; color: var(--nhs-dark-blue); border: 2px solid var(--nhs-dark-blue); }
@@ -1403,10 +1416,10 @@
 
 <div id="handover-flow-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="handover-flow-title">
     <div class="modal-box" style="max-width:520px;">
-        <h3 id="handover-flow-title" style="margin-top:0; color:var(--nhs-blue);">Handover — step 3 of 3</h3>
+        <h3 id="handover-flow-title" style="margin-top:0; color:var(--nhs-blue);">Hand over: last step</h3>
         <ol class="handover-steps">
-            <li class="done">1. They scanned your patient QR and tapped Accept</li>
-            <li class="done">2. Their phone now shows a confirmation code</li>
+            <li>1. They scan your code and tap Accept</li>
+            <li>2. Their phone shows a confirmation code</li>
             <li class="now">3. You scan their confirmation code</li>
         </ol>
         <p class="qr-meta" id="handover-step1-state">Waiting for the receiver's confirmation…</p>
@@ -1439,7 +1452,7 @@
         <h4 style="margin:10px 0 6px;">Then everyone else</h4>
         <button type="button" class="btn btn-primary demo-choice" onclick="exerciseChoose('xf')">🩺 Field triager (clinician)<br><span style="font-size:0.8rem; font-weight:normal;">Triage the casualties you find with TST or MITT, then hand them over to the casualty clearing station</span></button>
         <button type="button" class="btn btn-secondary demo-choice" onclick="exerciseChoose('xn')">🚒 Field triager (non-clinical)<br><span style="font-size:0.8rem; font-weight:normal;">Police, fire, first responder: TST only</span></button>
-        <button type="button" class="btn btn-primary demo-choice" style="background:#00703C;" onclick="exerciseChoose('xc')">🏥 Casualty clearing station<br><span style="font-size:0.8rem; font-weight:normal;">Receive patients by QR handover, re-triage, treat and send them to hospital</span></button>
+        <button type="button" class="btn btn-primary demo-choice" style="background:#00703C;" onclick="exerciseChoose('xc')">🏥 Casualty clearing station<br><span style="font-size:0.8rem; font-weight:normal;">Receive casualties by QR handover, re-triage, treat and send them to hospital</span></button>
         <button type="button" class="btn btn-secondary" onclick="showExerciseGuide()">📖 Facilitator guide</button>
         <button type="button" class="btn btn-secondary" style="background:#fff; color:var(--nhs-dark-blue); border:2px solid var(--nhs-dark-blue);" onclick="closeExercise()">Cancel</button>
     </div>
@@ -1456,17 +1469,17 @@
         </ul>
         <h4>Set up (about 2 minutes)</h4>
         <ol>
-            <li><strong>Control room:</strong> ▶ Demo → 🎯 Run a live exercise → 🎖 Control room. You get a code, PIN and QR. Tap <em>Open the commander screen</em>, or on the big screen open the link and type the PIN.</li>
-            <li><strong>Everyone else:</strong> type your name on the start page, then ▶ Demo → 🎯 Run a live exercise → your role, then scan the control room's QR.</li>
+            <li><strong>Control room:</strong> start page → Extra settings → 🎯 Run a live exercise → 🎖 Control room. You get a code, PIN and QR. Tap <em>Open the commander screen</em>, or on the big screen open the link and type the PIN.</li>
+            <li><strong>Everyone else:</strong> type your name on the start page, then Extra settings → 🎯 Run a live exercise → your role, then scan the control room's QR.</li>
             <li>Check the commander screen lists every phone under <em>Phones</em>.</li>
         </ol>
         <h4>During the exercise</h4>
         <ul>
-            <li><strong>Field triagers</strong> triage each casualty, record bleeding control and position, then hand over to the casualty clearing station: 📱 Hand over this patient on the result screen, the casualty clearing station's phone scans it with 📷 Receive.</li>
-            <li><strong>Casualty clearing station</strong> accepts each patient (the commander screen then shows them as at the casualty clearing station), re-triages with MITT, records treatment, then marks them evacuated and picks the receiving hospital.</li>
-            <li><strong>Control room</strong> runs the incident from the commander screen alone: counts split into field, casualty clearing station and evacuated, the map, the needs-attention list, alerts with a sound (new P1, deterioration, tourniquet past an hour, phone gone quiet), the timeline, METHANE from the phones, the hospital board with each hospital's agreed capacity, phones, and every patient (tap any patient for their full details). Use the wall display on a TV. The view-only PIN lets an observer or a receiving hospital watch without being able to change anything.</li>
+            <li><strong>Field triagers</strong> triage each casualty, record bleeding control and position, then hand over to the casualty clearing station: 📱 Hand over this casualty on the result screen, the casualty clearing station's phone scans it with 📷 Receive.</li>
+            <li><strong>Casualty clearing station</strong> accepts each casualty (the commander screen then shows them as at the casualty clearing station), re-triages with MITT, records treatment, then marks them evacuated and picks the receiving hospital.</li>
+            <li><strong>Control room</strong> runs the incident from the commander screen alone: counts split into field, casualty clearing station and evacuated, the map, the needs-attention list, alerts with a sound (new P1, deterioration, tourniquet past an hour, phone gone quiet), the timeline, METHANE from the phones, the hospital board with each hospital's agreed capacity, phones, and every casualty (tap any casualty for their full details). Use the wall display on a TV. The view-only PIN lets an observer or a receiving hospital watch without being able to change anything.</li>
             <li>Ideas for injects: a casualty deteriorates (tell the triager to re-triage), a new casualty appears late, a phone loses signal (aeroplane mode for 2 minutes, then it catches up), a tourniquet passes 1 hour.</li>
-            <li><strong>If the commander screen says the server is unreachable</strong>, carry on: every phone keeps its own records and sends them when the link returns. For an urgent picture, a phone can use ⇄ <em>Hand over</em> to show its patients as QR codes for the control room's phone to scan.</li>
+            <li><strong>If the commander screen says the server is unreachable</strong>, carry on: every phone keeps its own records and sends them when the link returns. For an urgent picture, a phone can use ⇄ <em>Hand over</em> to show its casualties as QR codes for the control room's phone to scan.</li>
         </ul>
         <h4>Finish and debrief</h4>
         <ul>
@@ -1507,9 +1520,9 @@
         <!-- v0.24.0: one place for every way of clearing the phone, opened from the top of Settings and from the home "More" list. -->
         <h3 id="reset-title" style="margin-top:0;">Reset this phone</h3>
         <p class="qr-meta" style="text-align:left;">Pick how much to clear. You are asked once more before anything goes.</p>
-        <button type="button" class="btn reset-choice" id="btn-reset-patients" onclick="closeResetMenu(); clearAndRestart();">🧹 Clear the patients<br><span>Every patient on this phone goes. Your name, role and settings stay.</span></button>
-        <button type="button" class="btn reset-choice" id="btn-clear-training" style="display:none;" onclick="closeResetMenu(); clearTrainingData();">🎓 Delete all training data<br><span>Practice patients and practice settings. Real records are not affected.</span></button>
-        <button type="button" class="btn reset-choice" id="btn-reset-all" onclick="closeResetMenu(); factoryReset();">🔄 Reset everything<br><span>Like a newly installed app: patients, name, role and settings all go.</span></button>
+        <button type="button" class="btn reset-choice" id="btn-reset-patients" onclick="closeResetMenu(); clearAndRestart();">🧹 Clear the casualties<br><span>Every casualty on this phone goes. Your name, role and settings stay.</span></button>
+        <button type="button" class="btn reset-choice" id="btn-clear-training" style="display:none;" onclick="closeResetMenu(); clearTrainingData();">🎓 Delete all training data<br><span>Practice casualties and practice settings. Real records are not affected.</span></button>
+        <button type="button" class="btn reset-choice" id="btn-reset-all" onclick="closeResetMenu(); factoryReset();">🔄 Reset everything<br><span>Like a newly installed app: casualties, name, role and settings all go.</span></button>
         <button type="button" class="btn btn-secondary" id="btn-reset-cancel" onclick="closeResetMenu()">Cancel</button>
     </div>
 </div>
@@ -1521,7 +1534,7 @@
             <button type="button" class="btn btn-primary" id="join-scan" onclick="joinScan()">📷 Scan the code</button>
             <p class="qr-meta" style="text-align:left; margin:0 0 6px;">Or type the code and PIN they give you.</p>
             <div class="join-codes">
-                <div class="input-group"><label for="join-code">Incident code</label><input type="text" id="join-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="6 characters" oninput="joinCodeTyped()"></div>
+                <div class="input-group"><label for="join-code">Join code</label><input type="text" id="join-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="6 characters" oninput="joinCodeTyped()"></div>
                 <div class="input-group"><label for="join-pin">PIN</label><input type="text" id="join-pin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="6 digits" oninput="this.value = this.value.replace(/\D/g, '')"></div>
             </div>
         </div>
@@ -1535,7 +1548,7 @@
         </div>
         <p class="join-label" id="join-job-label">Your job</p>
         <div class="join-chips" id="join-jobs" role="group" aria-labelledby="join-job-label"></div>
-        <label class="setting-row join-pos"><span><strong>Share my position</strong><small>Shows the commander where this phone is, not where your patients are</small></span><input type="checkbox" id="join-pos"></label>
+        <label class="setting-row join-pos"><span><strong>Share my position</strong><small>Shows the commander where this phone is, not where your casualties are</small></span><input type="checkbox" id="join-pos"></label>
         <p class="qr-meta" id="join-error" role="alert" style="text-align:left; color:var(--nhs-red); font-weight:700; display:none;"></p>
         <div class="modal-actions">
             <button type="button" class="btn btn-primary" id="join-go" onclick="joinGo()">Join</button>
@@ -1582,7 +1595,7 @@
         <p class="qr-meta" id="cmd-detail-hint" style="text-align:left; margin:0 0 6px;"></p>
         <div id="cmd-qr" style="display:flex; justify-content:center; margin:0.3rem 0;"></div>
         <div class="location-status-card good cmd-codes" style="text-align:center;">
-            <div><div class="qr-meta">Incident code</div><div id="cmd-code" class="cmd-big"></div></div>
+            <div><div class="qr-meta">Join code</div><div id="cmd-code" class="cmd-big"></div></div>
             <div><div class="qr-meta" id="cmd-pin-label">PIN to join</div><div id="cmd-pin" class="cmd-big"></div></div>
         </div>
         <a id="cmd-open-btn" class="btn btn-primary" href="commander.html" target="_blank" rel="noopener" style="display:block; text-align:center; text-decoration:none;">🖥 Open the commander screen</a>
@@ -1619,7 +1632,7 @@
 
 <div id="reassess-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reassess-title">
     <div class="modal-box" style="max-width:460px;">
-        <h3 id="reassess-title" style="margin-top:0; color:var(--nhs-blue);">Reassess Patient</h3>
+        <h3 id="reassess-title" style="margin-top:0; color:var(--nhs-blue);">Reassess Casualty</h3>
         <p id="reassess-summary" style="font-weight:bold;"></p>
         <p id="reassess-hcp-note" class="alert-card" style="display:none;"></p>
         <div id="reassess-nb-hcp" style="display:none;">
@@ -1636,7 +1649,7 @@
         <div id="reassess-usual">
         <p style="font-size:0.9rem;">How are they now? <b>Worsened:</b> you answer the triage questions again straight away. <b>Improved or unchanged:</b> this is noted and the next check is timed again; the category stays. To change the category of someone who is better, use ↻ Re-triage (under ☰ More).</p>
         <div class="modal-actions" style="margin-bottom:1rem;">
-            <button class="btn btn-secondary" style="background:var(--nhs-green);" onclick="submitReassessment('improved')">↑ Improved</button>
+            <button class="btn btn-secondary" style="background:var(--fill-green);" onclick="submitReassessment('improved')">↑ Improved</button>
             <button class="btn btn-secondary" style="background:#666;" onclick="submitReassessment('unchanged')">= Unchanged</button>
             <button class="btn btn-danger" onclick="submitReassessment('worsened')">↓ Worsened</button>
         </div>
@@ -1656,12 +1669,12 @@
 
 <div id="dup-warn-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="dup-warn-title">
     <div class="modal-box" style="max-width:560px; max-height:85vh; overflow-y:auto;">
-        <h3 id="dup-warn-title" style="margin-top:0; color:var(--nhs-red);">⚠ Possible Duplicate Patient</h3>
+        <h3 id="dup-warn-title" style="margin-top:0; color:var(--nhs-red);">⚠ Possible Duplicate Casualty</h3>
         <p>The incoming record has a different ID but matching demographics or position. <strong>Check the physical tag before choosing.</strong></p>
         <div id="dup-warn-list"></div>
         <div class="modal-actions" style="margin-top:1rem;">
-            <button class="btn btn-primary" style="background:var(--nhs-green);" onclick="dupResolve('keep-separate')">Keep as new patient</button>
-            <button class="btn btn-secondary" onclick="dupResolve('merge-into')">Same patient — merge into selected</button>
+            <button class="btn btn-primary" style="background:var(--fill-green);" onclick="dupResolve('keep-separate')">Keep as new casualty</button>
+            <button class="btn btn-secondary" onclick="dupResolve('merge-into')">Same casualty — merge into selected</button>
             <button class="btn btn-danger" onclick="dupResolve('cancel')">Cancel import</button>
         </div>
     </div>
@@ -1671,15 +1684,15 @@
     <div class="modal-box settings-box">
         <div class="settings-head"><h3 id="modes-title">Settings</h3><button type="button" class="btn btn-primary pm-done" onclick="closeModesMenu()">Done</button></div>
         <!-- Its own line at the top, so a first-time user finds it without opening a section (Chrome test, 30 Oct 2026). -->
-        <label class="setting-row settings-training"><span><strong>Training mode</strong><small>Practice patients, kept apart from real records</small></span><input type="checkbox" id="mode-training" onchange="toggleTrainingMode(this.checked)"></label>
+        <label class="setting-row settings-training"><span><strong>Training mode</strong><small>Practice casualties, kept apart from real records</small></span><input type="checkbox" id="mode-training" onchange="toggleTrainingMode(this.checked)"></label>
         <!-- v0.24.0: resetting is one visible button, not a closed section at the bottom of the sheet. -->
         <button type="button" class="menu-item" id="btn-open-finish" onclick="closeModesMenu(); finishIncident();"><b>🏁 Finish and save the record</b><span>End of the incident: save everything, then clear the phone if you want</span></button>
-        <button type="button" class="menu-item settings-reset" id="btn-open-reset" onclick="closeModesMenu(); openResetMenu();"><b>🔄 Reset this phone</b><span>Clear the patients, or start again as new</span></button>
+        <button type="button" class="menu-item settings-reset" id="btn-open-reset" onclick="closeModesMenu(); openResetMenu();"><b>🔄 Reset this phone</b><span>Clear the casualties, or start again as new</span></button>
 
         <details class="menu-list settings-sec" open>
             <summary>You <span class="rs-sum" id="set-you-sum"></span></summary>
             <div class="menu-items">
-                <button class="menu-item" onclick="closeModesMenu(); resetApp();"><b>Change name or role</b><span>Goes back to the start screen. Patients stay on this phone.</span></button>
+                <button class="menu-item" onclick="closeModesMenu(); resetApp();"><b>Change name or role</b><span>Goes back to the start screen. Casualties stay on this phone.</span></button>
                 <div class="setting-row"><label for="set-id-mode"><strong>Casualty numbers</strong><small>Change this if tags or wristbands arrive part way through. Casualties already triaged keep their numbers.</small></label><select id="set-id-mode" onchange="changeIdMode(this.value)"><option value="AUTO">Automatic</option><option value="MANUAL">Type it</option><option value="SCAN">Scan tag</option></select></div>
                 <div class="setting-row" id="set-tool-mode-row"><span><strong>Main triage button</strong><br><small>Clinicians: switch to MITT when it is in use at your location. The other tool stays one tap away.</small></span><select id="set-tool-mode" onchange="setToolMode(this.value)" aria-label="Main triage button"><option value="TST">TST</option><option value="MITT">MITT</option></select></div>
             </div>
@@ -1718,7 +1731,7 @@
                         <button type="button" class="menu-item end-incident" id="cmd-end-btn" style="display:none;" onclick="closeModesMenu(); cmdEndIncident();"><b>End the incident for everyone</b><span>Deletes the server copy. Cannot be undone. You are asked to type END.</span></button>
                     </div>
                 </div>
-                <label class="setting-row"><span><strong>Share my position with the commander</strong><small>Off unless you turn it on. Sends this phone's position (not the patients') with each report, about once a minute, so the commander can see where each triager is. Deleted with the incident.</small></span><input type="checkbox" id="set-share-pos" onchange="setPosShare(this.checked, 'Settings')"></label>
+                <label class="setting-row"><span><strong>Share my position with the commander</strong><small>Off unless you turn it on. Sends this phone's position (not the casualties') with each report, about once a minute, so the commander can see where each triager is. Deleted with the incident.</small></span><input type="checkbox" id="set-share-pos" onchange="setPosShare(this.checked, 'Settings')"></label>
                 <div class="setting-row setting-block"><span><strong>Call for help</strong><small>Hold the red 🆘 button in the top bar for 2 seconds. The commander screen sounds an alarm and shows your name and, if you share it, your position. Tap the button again to cancel.</small></span></div>
                 <button class="menu-item" onclick="closeModesMenu(); startDemo();"><b>▶ Load the demo incident</b><span>Made-up casualties for showing the app</span></button>
             </div>
@@ -1752,13 +1765,13 @@
 
 <div id="bulk-receive-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="bulk-receive-title">
     <div class="modal-box" style="max-width:640px; max-height:88vh; overflow-y:auto;">
-        <h3 id="bulk-receive-title" style="margin-top:0;">Incoming patients — review before import</h3>
+        <h3 id="bulk-receive-title" style="margin-top:0;">Incoming casualties — review before import</h3>
         <p id="bulk-receive-meta" class="qr-meta"></p>
         <div id="bulk-receive-warn" class="alert-card" style="display:none;"></div>
         <div id="bulk-receive-list"></div>
-        <p class="qr-meta">Nothing on this device is deleted. Patients already here are matched by their permanent record ID; categories are never downgraded automatically.</p>
+        <p class="qr-meta">Nothing on this phone is deleted. Casualties already here are matched by their permanent record ID; categories are never downgraded automatically.</p>
         <div class="modal-actions stay" style="margin-top:1rem;">
-            <button class="btn btn-primary" style="background:var(--nhs-green);" id="btn-bulk-accept" onclick="acceptBulkPreview()">✓ Accept &amp; import</button>
+            <button class="btn btn-primary" style="background:var(--fill-green);" id="btn-bulk-accept" onclick="acceptBulkPreview()">✓ Accept &amp; import</button>
             <button class="btn btn-danger" onclick="declineBulkPreview()">✕ Decline</button>
         </div>
     </div>
@@ -1766,10 +1779,10 @@
 
 <div id="all-preflight-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="all-preflight-title">
     <div class="modal-box" style="max-width:640px; max-height:90vh; overflow-y:auto;">
-        <h3 id="all-preflight-title" style="margin-top:0;">Hand over patients</h3>
+        <h3 id="all-preflight-title" style="margin-top:0;">Hand over casualties</h3>
         <p style="margin-top:0;"><strong>Show the QR to the person taking over</strong> (for example the medic or the casualty clearing station). On their phone they tap <em>📷 Receive</em> and scan it.</p>
         <div class="input-group" style="margin-bottom:0.8rem;">
-            <label for="transfer-scope">Which patients?</label>
+            <label for="transfer-scope">Which casualties?</label>
             <select id="transfer-scope" onchange="refreshPreflightSummary()"></select>
         </div>
         <div id="all-preflight-summary" style="margin-bottom:1rem;"></div>
@@ -1824,7 +1837,7 @@
 
 <div id="manual-id-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="manual-id-title">
     <div class="modal-box">
-        <h3 id="manual-id-title">Enter Patient ID</h3>
+        <h3 id="manual-id-title">Enter Casualty ID</h3>
         <p>Scan the barcode or QR on the triage tag or wristband, or type the number printed on it.</p>
         <button type="button" class="btn btn-primary" id="btn-scan-tag" onclick="scanTagForNewPatient()">📷 Scan the tag / wristband</button>
         <div class="input-group"><label for="manual-id-input">Or type it</label><input type="text" id="manual-id-input" placeholder="e.g. T1234" autocomplete="off" autocapitalize="characters" enterkeyhint="go" onkeydown="if(event.key==='Enter'){event.preventDefault();submitManualId();}"></div>
@@ -1887,6 +1900,7 @@
             <button class="btn btn-secondary" style="margin-bottom:0;" onclick="toggleScannerCamera()" id="btn-cam-toggle">⇆ Camera</button>
             <button class="btn btn-secondary" style="margin-bottom:0;" onclick="openPasteCode()" id="btn-scan-paste">⌨ Paste</button>
         </div>
+        <button type="button" class="btn btn-primary" style="width:100%; margin:10px 0 0; display:none;" id="btn-scan-file" onclick="stopScanner(); openAllTransferFilePicker();">📄 Import a transfer file</button>
         <button class="btn btn-primary" style="width:100%; margin:10px 0 0; display:none;" id="btn-ocr" onclick="ocrFromScanner()">🔤 No barcode? Read the printed number</button>
         <p class="qr-meta" id="ocr-status" style="display:none; margin:6px 0 0;" aria-live="polite"></p>
         <button class="btn btn-secondary" style="width: 100%; margin-top:10px;" onclick="stopScanner()" id="btn-cancel-scan" type="button">Close scanner</button>
@@ -1914,12 +1928,12 @@
 
 <div id="preview-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="preview-title">
     <div class="modal-box" style="max-width: 580px; max-height:90vh; overflow-y:auto;">
-        <h3 id="preview-title" style="margin-top:0;">Incoming Patient — Review</h3>
+        <h3 id="preview-title" style="margin-top:0;">Incoming Casualty — Review</h3>
         <div id="preview-warn" class="alert-card" style="display:none;"></div>
         <div id="preview-content"></div>
-        <p class="qr-meta">Check the patient's ID and category against their physical triage label before accepting.</p>
+        <p class="qr-meta">Check the casualty's ID and category against their physical triage label before accepting.</p>
         <div class="modal-actions stay" style="margin-top:1rem;">
-            <button class="btn btn-primary" style="background-color: var(--nhs-green);" onclick="acceptPreview()" id="btn-accept-preview">✓ Accept</button>
+            <button class="btn btn-primary" style="background-color: var(--fill-green);" onclick="acceptPreview()" id="btn-accept-preview">✓ Accept</button>
             <button class="btn btn-danger" onclick="declinePreview()">✕ Decline</button>
         </div>
     </div>
@@ -1965,7 +1979,7 @@
     <div class="modal-box">
         <h3 id="paste-title" style="margin-top:0;">Paste Code</h3>
         <p>Paste the QR text if you cannot scan with the camera.</p>
-        <div class="input-group"><textarea id="paste-input" rows="4" placeholder="Paste QR contents here..." style="width:100%;"></textarea></div>
+        <div class="input-group"><textarea id="paste-input" aria-label="Pasted code" rows="4" placeholder="Paste QR contents here..." style="width:100%;"></textarea></div>
         <div class="modal-actions">
             <button class="btn btn-primary" onclick="submitPaste()">Use Code</button>
             <button class="btn btn-secondary" onclick="closePasteCode()">Cancel</button>
@@ -2002,14 +2016,14 @@
     </div>
 
     <div class="status-bar">
-        <span id="offline-status" class="offline-status pending" title="Whether this phone has everything it needs to work without signal">Checking offline…</span>
+        <button type="button" id="offline-status" class="offline-status pending" title="Whether this phone has everything it needs to work without signal" onclick="explainOffline()">Checking offline…</button>
         <span class="status-item" id="header-role" style="font-weight:bold;"></span>
         <span class="status-item" id="header-user">User: -</span>
         <button type="button" class="status-item job-chip" id="header-sector" onclick="openJobPicker()" title="Your job. Tap to change it." style="display:none;"></button>
         <span class="status-item" id="header-incident" style="font-weight:bold;"></span>
-        <span class="status-item" id="header-device" title="Device code (default patient-ID prefix)"></span>
+        <span class="status-item" id="header-device" title="Device code (default casualty-ID prefix)"></span>
         <span class="status-pills" style="margin-left:auto; display:inline-flex; gap:6px; flex-shrink:0;">
-            <button type="button" id="bat-pill" class="gps-status loc-stale" style="display:none;" onclick="showToast('Battery low. Plug in or hand over to a charged phone before it dies; records are saved on this phone and already sent to the commander are kept.', { long: true })" title="Battery">🔋</button>
+            <button type="button" id="bat-pill" aria-label="Battery low" class="gps-status loc-stale" style="display:none;" onclick="showToast('Battery low. Plug in or hand over to a charged phone before it dies; records are saved on this phone and already sent to the commander are kept.', { long: true })" title="Battery">🔋</button>
             <button type="button" id="cmd-pill" class="gps-status loc-searching" style="display:none;" onclick="cmdShowDetails()" title="Joined to an incident. Tap for the join code.">☁ Commander</button>
             <button type="button" id="gps-indicator" class="gps-status loc-searching" onclick="openLocationHelp()" title="Tap for location help">📍 Finding location…</button>
         </span>
@@ -2023,13 +2037,13 @@
         <div class="dash-card dash-dead"><span class="dash-label">DEAD</span><span class="dash-num" id="count-dead">0 / 0</span><span class="dash-sub">(On scene / total)</span></div>
         <div class="dash-card cat-bg-P1_HOLD" id="dash-hold" style="display:none;"><span class="dash-label">P1 Hold</span><span class="dash-num" id="count-hold">0 / 0</span><span class="dash-sub">(On scene / total)</span></div>
         <div class="dash-card dash-evac" style="display:none; font-size:0.9rem;" id="evac-summary">Evacuated: 0 | On Scene: 0</div>
-        <div class="dash-legend" id="dash-legend">Patients still on scene (totals in the Patient log)</div>
+        <div class="dash-legend" id="dash-legend">Casualties still on scene (totals in the Casualty log)</div>
     </div>
 
     <main>
         <div id="intro-screen" class="screen" style="padding: 1.2rem;">
             <p class="intro-purpose" role="note"><strong>Training and exercise use only.</strong> Not for use with real patients.</p>
-            
+            <button type="button" id="offline-card" class="alert-card" style="display:none; width:100%; text-align:left; font:inherit; cursor:pointer; border-width:0 0 0 6px;" onclick="explainOffline()"><b>⚠ This phone will not open the app without signal.</b><br>Tap to see what to do.</button>
             <!-- Step 1: one choice only, medical or not (Jake, 31 Oct 2026). Details come on the next step. -->
             <div id="intro-step-who">
                 <h2 class="intro-step-label intro-q">Who are you?</h2>
@@ -2055,17 +2069,17 @@
                     <label for="intro-triager">Your name or call sign <span id="intro-name-opt" class="qr-meta" style="font-weight:normal;">(optional)</span></label>
                     <input type="text" id="intro-triager" placeholder="e.g. PC Jones, Medic 1" autocomplete="off" enterkeyhint="go" onkeydown="if (event.key === 'Enter') { event.preventDefault(); introNameEnter(); }">
                     <!-- v0.23.0: the name is no longer needed to start (it was the only step that needed a keyboard). -->
-                    <p class="qr-meta" id="intro-name-hint" style="text-align:left; margin:4px 0 0;">In a hurry? Leave it blank and tap Start. Records are signed with this phone's code until you add your name.</p>
+                    <p class="qr-meta" id="intro-name-hint" style="text-align:left; margin:4px 0 0;">In a hurry? Leave it blank and tap Continue. Records are signed with this phone's code until you add your name.</p>
                 </div>
                 <div id="intro-med-roles">
                     <!-- v0.23.0: one Start button. The paramedic / doctor-or-nurse choice only changed a label. -->
                     <button class="btn btn-primary intro-role" id="btn-role-clinician" onclick="setUserRole('HCP')">
-                        Start →<br><span class="intro-role-sub">Ten Second Triage first, MITT when the commander asks</span>
+                        Continue →<br><span class="intro-role-sub">Ten Second Triage first, MITT when the commander asks</span>
                     </button>
                 </div>
                 <div id="intro-non-start">
                     <button class="btn btn-primary intro-role" id="btn-role-responder" onclick="setUserRole('NON_HCP')">
-                        Start →<br><span class="intro-role-sub">Simple yes/no questions</span>
+                        Continue →<br><span class="intro-role-sub">Simple yes/no questions</span>
                     </button>
                 </div>
                 <div id="intro-cmd-start">
@@ -2078,7 +2092,7 @@
             <p class="qr-meta" id="intro-cmd-status" style="text-align:left; margin:-4px 0 12px;"></p>
             <!-- Below the setup steps and small, so a new user does not tap it first (Chrome retest, 30 Oct 2026). -->
             <button id="btn-resume-log" class="btn btn-secondary" style="display:none; margin:0 0 12px; padding:0.6rem; font-size:0.95rem;" onclick="showLog()">
-                📋 Patients already on this phone (<span id="resume-count">0</span>)
+                📋 Casualties already on this phone (<span id="resume-count">0</span>)
             </button>
             <details class="rs-sec intro-options" id="intro-options">
                 <summary>Extra settings <span class="rs-sum">most people can skip this</span></summary>
@@ -2086,7 +2100,7 @@
                     <div class="input-group">
                         <label for="intro-incident-code">Incident code (same on every phone)</label>
                         <input type="text" id="intro-incident-code" placeholder="e.g. MCR-0926" autocomplete="off" autocapitalize="characters">
-                        <p class="qr-meta" style="text-align:left;">Agree one code for the incident and type it on every phone. It groups records from different phones afterwards and warns if a patient from another incident is received.</p>
+                        <p class="qr-meta" style="text-align:left;">Agree one code for the incident and type it on every phone. It groups records from different phones afterwards and warns if a casualty from another incident is received.</p>
                     </div>
                     <div class="input-group">
                         <label for="intro-sector-select">Sector / Zone</label>
@@ -2101,19 +2115,19 @@
                             </select>
                             <button class="btn btn-secondary" style="width:auto; min-width:52px; flex:0 0 52px; padding:0; margin:0;" onclick="addCustomSector()" aria-label="Add sector">+</button>
                         </div>
-                        <input type="text" id="intro-sector" placeholder="Or type manually..." style="margin-top:8px;" autocomplete="off">
+                        <input type="text" id="intro-sector" aria-label="Your job or place, typed" placeholder="Or type manually..." style="margin-top:8px;" autocomplete="off">
                     </div>
                     <div class="input-group">
-                        <label>Patient ID Mode</label>
-                        <div style="display:flex; gap:10px;">
-                            <button class="btn btn-secondary id-mode-btn active" id="mode-auto" style="flex:1;" onclick="setIdMode('AUTO')">Auto-Generate</button>
-                            <button class="btn btn-secondary id-mode-btn" id="mode-manual" style="flex:1;" onclick="setIdMode('MANUAL')">Type it</button>
-                            <button class="btn btn-secondary id-mode-btn" id="mode-scan" style="flex:1;" onclick="setIdMode('SCAN')">Scan tag</button>
+                        <label>How casualties are numbered</label>
+                        <div class="id-modes">
+                            <button class="btn btn-secondary id-mode-btn active" id="mode-auto" style="flex:1;" onclick="setIdMode('AUTO')">By this phone</button>
+                            <button class="btn btn-secondary id-mode-btn" id="mode-manual" style="flex:1;" onclick="setIdMode('MANUAL')">I type it</button>
+                            <button class="btn btn-secondary id-mode-btn" id="mode-scan" style="flex:1;" onclick="setIdMode('SCAN')">Scan the tag</button>
                         </div>
-                        <p class="qr-meta" style="text-align:left;" id="id-mode-help">Auto: this phone numbers each patient. Type it / Scan tag: use the number on the paper triage tag or wristband (barcode, QR or printed).</p>
+                        <p class="qr-meta" style="text-align:left;" id="id-mode-help">This phone can number each casualty, or you can type or scan the number on the paper tag or wristband (barcode, QR or printed).</p>
                         <div id="prefix-container" style="margin-top:15px;">
-                            <label for="intro-device-prefix" style="font-size:0.9rem;">ID prefix (optional)</label>
-                            <input type="text" id="intro-device-prefix" placeholder="Default: this device's code" autocomplete="off">
+                            <label for="intro-device-prefix" style="font-size:0.9rem;">Letters in front of the number (optional)</label>
+                            <input type="text" id="intro-device-prefix" placeholder="Default: this phone's code" autocomplete="off">
                             <p class="qr-meta" style="text-align:left;">IDs look like <strong id="id-example">K7QX-TST-001</strong>. The prefix stops two devices issuing the same ID.</p>
                         </div>
                     </div>
@@ -2138,14 +2152,14 @@
             <!-- Back to basics (v0.17.0): handing over and receiving are visible on the home screen; the rest is in a short "More" list. -->
             <div class="home-row home-pair">
                 <button class="btn home-handover" id="btn-home-handover" onclick="openAllPatientsTransfer()">
-                    ⇄ Hand over<br><span>Send patients to another phone</span>
+                    ⇄ Hand over<br><span>Send casualties to another phone</span>
                 </button>
                 <button class="btn btn-secondary home-receive" onclick="scanPatientQR()">
                     📷 Receive<br><span>Scan a phone's QR or a tag</span>
                 </button>
             </div>
             <div class="home-row home-pair home-pair-small">
-                <button class="btn btn-secondary" onclick="showLog()">📋 Patient log</button>
+                <button class="btn btn-secondary" onclick="showLog()">📋 Casualty log</button>
                 <button class="btn btn-secondary home-map" id="btn-home-map" onclick="showMap()">🗺 Map</button>
             </div>
             <div id="home-link-later"></div>
@@ -2154,11 +2168,11 @@
                 <div class="menu-items">
                     <button class="menu-item" onclick="showMethane()"><b id="home-methane-b">METHANE report</b><span>Declare or update the major incident</span></button>
                     <button class="menu-item" onclick="generateMyIdentityQR()"><b>Show my ID</b><span>For a colleague who is taking over care</span></button>
-                    <button class="menu-item" onclick="openAllTransferFilePicker()"><b>Import a transfer file</b><span>Patients sent to you as a file</span></button>
+                    <button class="menu-item" onclick="openAllTransferFilePicker()"><b>Import a transfer file</b><span>Casualties sent to you as a file</span></button>
                     <button class="menu-item nfc-only" style="display:none;" onclick="startNfcReceive()"><b>Read an NFC tag</b><span>Android Chrome only</span></button>
                     <button class="menu-item" onclick="openModesMenu()"><b>Settings</b><span>Your name and role, screen, incident code</span></button>
                     <button class="menu-item" id="home-finish" onclick="finishIncident()"><b>🏁 Finish and save the record</b><span>End of the incident: save everything, then clear the phone if you want</span></button>
-                    <button class="menu-item" id="home-reset" onclick="openResetMenu()"><b>🔄 Reset this phone</b><span>Clear the patients, or start again as new</span></button>
+                    <button class="menu-item" id="home-reset" onclick="openResetMenu()"><b>🔄 Reset this phone</b><span>Clear the casualties, or start again as new</span></button>
                 </div>
             </details>
             <button type="button" class="btn btn-secondary" id="btn-home-full" onclick="toggleHomeFull()">Show everything</button>
@@ -2167,7 +2181,7 @@
         <div id="question-screen" class="screen">
             <div class="q-meta">
                 <strong id="question-header">Assessment</strong>
-                <span>Patient <strong id="q-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Patient ID, tap to edit" onclick="editPatientId()">...</strong></span>
+                <span>Casualty <strong id="q-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Casualty ID, tap to edit" onclick="editPatientId()">...</strong></span>
                 <span id="q-progress" class="q-progress"></span>
                 <span id="q-due" class="due-chip"></span>
             </div>
@@ -2192,10 +2206,10 @@
 
         <div id="result-screen" class="screen">
             <div class="rs-head">
-                <span>Patient <strong id="r-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Patient ID, tap to edit" onclick="editPatientId(true)"></strong> <button type="button" class="mini-btn" onclick="scanTagForCurrent()" aria-label="Scan the tag to set this ID" title="Scan the tag">📷</button></span>
+                <span>Casualty <strong id="r-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Casualty ID, tap to edit" onclick="editPatientId(true)"></strong> <button type="button" class="mini-btn" onclick="scanTagForCurrent()" aria-label="Scan the tag to set this ID" title="Scan the tag">📷</button></span>
                 <span id="reassess-head"></span>
             </div>
-            <div id="result-tag" class="triage-tag">
+            <div id="result-tag" class="triage-tag" tabindex="-1">
                 <span id="tag-text">P1</span>
                 <span class="triage-label" id="tag-label">IMMEDIATE</span>
                 <div id="hr-badge" class="hr-badge" style="display:none;">HIGH RISK</div>
@@ -2206,11 +2220,11 @@
             <button id="btn-change-answer" class="rs-link" style="display:none;" onclick="changeLastAnswer()">↩ Tapped the wrong button? Change the last answer</button>
             <div id="log-nav"></div>
             <div class="rs-row rs-main">
-                <button class="btn btn-primary rs-handover" id="btn-handover" onclick="generatePatientQR()">📱 Hand over this patient</button>
+                <button class="btn btn-primary rs-handover" id="btn-handover" onclick="generatePatientQR()">📱 Hand over this casualty</button>
                 <button class="btn btn-secondary rs-more-btn" id="btn-patient-more" onclick="openPatientMore()">☰ More</button>
             </div>
             <div class="rs-row rs-hcp-row" id="rs-hcp-row">
-                <button id="btn-mitt-now" class="btn rs-small" style="display:none; background:#B35900; color:#fff;" onclick="mittThisPatient()">MITT this patient now</button>
+                <button id="btn-mitt-now" class="btn rs-small" style="display:none; background:#B35900; color:#fff;" onclick="mittThisPatient()">MITT this casualty now</button>
                 <button id="btn-reassess" class="btn btn-secondary rs-small" onclick="openReassessModal()">⏱ Reassess <span id="reassess-state-pill"></span></button>
             </div>
 
@@ -2225,7 +2239,7 @@
             <div class="pm-head"><h3 id="pm-title">More for <span id="pm-id"></span></h3><button type="button" class="btn btn-primary pm-done" onclick="closePatientMore()">Done</button></div>
             <div class="pm-quick">
                 <button id="btn-retriage" class="btn btn-secondary" onclick="closePatientMore(); reTriage();">↻ Re-triage</button>
-                <button class="btn btn-secondary" onclick="closePatientMore(); showLog();">📋 Patient log</button>
+                <button class="btn btn-secondary" onclick="closePatientMore(); showLog();">📋 Casualty log</button>
                 <button class="btn btn-secondary" id="btn-history" onclick="openTimelineForCurrent()">🕒 History of this casualty</button>
             </div>
             <div id="risk-container" style="display:none;">
@@ -2309,15 +2323,15 @@
                 <summary>Location <span class="rs-sum" id="sum-location"></span></summary>
                 <div class="rs-body">
                 <div class="location-card" id="location-editor">
-                    <h3>Patient Location</h3>
+                    <h3>Casualty Location</h3>
                     <div id="location-editor-status" class="location-status-card unknown">Location not confirmed.</div>
                     <div class="location-quick">
                         <button class="btn btn-primary" onclick="useCurrentGpsForPatient('Use my location')">📍 Use my location</button>
                         <button class="btn btn-primary" style="background:var(--nhs-dark-blue);" onclick="pinCurrentPatientOnMap()">🗺 Pin on map</button>
-                        <button class="btn btn-secondary" onclick="copyLocationFromPrevious()">Same place as last patient</button>
+                        <button class="btn btn-secondary" onclick="copyLocationFromPrevious()">Same place as last casualty</button>
                         <button class="btn btn-secondary" id="btn-loc-open-maps" style="display:none;" onclick="openPatientInMaps()">↗ Open in Maps / copy</button>
                     </div>
-                    <p class="location-mini">Indoors the phone's position is rough (Wi-Fi, ±30–150 m). Pin on map puts the patient exactly where you tap.</p>
+                    <p class="location-mini">Indoors the phone's position is rough (Wi-Fi, ±30–150 m). Pin on map puts the casualty exactly where you tap.</p>
                     <details class="rs-sec" id="sec-location-moves" style="margin:0.6rem 0;">
                         <summary>Record a move <span class="rs-sum">found here, moved, at casualty clearing station, loaded</span></summary>
                         <div class="rs-body">
@@ -2377,7 +2391,7 @@
                 <div class="rs-body">
                     <div class="input-group">
                         <label for="p-cat-override">Category (change / override)</label>
-                        <select id="p-cat-override" onchange="onCategoryOverride()">
+                        <select id="p-cat-override" onchange="onCategoryPicked()">
                             <option value="P1">P1 – Immediate</option>
                             <option value="P2">P2 – Urgent</option>
                             <option value="P3">P3 – Delayed</option>
@@ -2464,10 +2478,10 @@
         </div>
 
         <div id="log-screen" class="screen">
-            <h2>Patient log <small style="font-weight:normal; font-size:0.9rem;">(tap a row to open)</small></h2>
+            <h2>Casualty log <small style="font-weight:normal; font-size:0.9rem;">(tap a row to open)</small></h2>
             <div id="alert-strip" style="margin-bottom:10px;"></div>
             <div class="log-tools">
-                <input type="search" id="log-search" placeholder="Search patients…" oninput="renderLogTable()" aria-label="Search patients">
+                <input type="search" id="log-search" placeholder="Search casualties…" oninput="renderLogTable()" aria-label="Search casualties">
                 <select id="log-filter" onchange="renderLogTable()" aria-label="Filter by category">
                     <option value="">All categories</option>
                     <option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option>
@@ -2949,7 +2963,11 @@
     }
     function closeTopModal() {
         const m = _topModal();
-        if (!m) return false;
+        if (!m) {
+            if (!$('patient-more').classList.contains('open')) return false;
+            closePatientMore(); $('btn-patient-more').focus();
+            return true;
+        }
         switch (m.id) {
             case 'scanner-modal': stopScanner(); break;
             case 'qr-modal': closeQR(); break;
@@ -2980,7 +2998,17 @@
         }
         return true;
     }
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Esc') closeTopModal(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || e.key === 'Esc') closeTopModal();
+        // Tab stays inside the dialog on top (or the "More" panel) instead of wandering to the page behind it.
+        if (e.key !== 'Tab') return;
+        const box = _topModal() || ($('patient-more').classList.contains('open') ? $('patient-more') : null);
+        if (!box) return;
+        const items = Array.from(box.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex="0"]')).filter(x => !x.disabled && x.getClientRects().length);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1], at = document.activeElement;
+        if (!box.contains(at) || (e.shiftKey ? at === first || items.indexOf(at) === -1 : at === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    });
     // Keep a history entry in place so the Android back button/gesture never exits the app mid-incident.
     function armBackGuard() { try { history.pushState({ mittGuard: true }, ''); } catch (e) {} }
     window.addEventListener('popstate', () => {
@@ -3212,7 +3240,7 @@
             if (d.steps) {
                 const ol = el('ol', { style: 'margin:6px 0 0 1.1rem; padding:0; line-height:1.45;' });
                 d.steps.forEach(t => ol.appendChild(el('li', { text: t, style: 'margin-bottom:6px;' })));
-                box.appendChild(el('div', { className: 'alert-card' }, [el('h4', { text: d.title }), el('div', { text: `How to turn it on (${isStandalone() ? 'app installed from ' : 'in '}${browser === 'firefox' ? 'Firefox' : browser === 'samsung' ? 'Samsung Internet' : browser === 'chrome' ? 'Chrome' : browser === 'safari' ? 'Safari' : 'the browser'} on ${platform === 'ios' ? 'iPhone' : platform === 'android' ? 'Android' : 'this device'}):` }), ol, el('div', { className: 'qr-meta', style: 'text-align:left; margin-top:6px;', text: d.note || '' })]));
+                box.appendChild(el('div', { className: 'alert-card' }, [el('h4', { text: d.title }), el('div', { text: `How to turn it on (${isStandalone() ? 'app installed from ' : 'in '}${browser === 'firefox' ? 'Firefox' : browser === 'samsung' ? 'Samsung Internet' : browser === 'chrome' ? 'Chrome' : browser === 'safari' ? 'Safari' : 'the browser'} on ${platform === 'ios' ? 'iPhone' : platform === 'android' ? 'Android' : 'this phone'}):` }), ol, el('div', { className: 'qr-meta', style: 'text-align:left; margin-top:6px;', text: d.note || '' })]));
             } else {
                 box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: d.title }), d.help]));
             }
@@ -3225,7 +3253,7 @@
             'Indoors, GPS cannot see satellites. The phone uses Wi-Fi networks and mobile masts instead: usually within 30–150 m, and it can take a minute. Keep Wi-Fi switched on (it does not need to be connected).',
             'Near a window, doorway or outside, satellite fixes return within a few metres.',
             'For a casualty indoors, record the floor and room, or open the map and pin exactly where they are. The pin overrides the phone\'s estimate.',
-            'The position is stamped on each patient when triage finishes, and can be updated later from the patient\'s Location section.',
+            'The position is stamped on each casualty when triage finishes, and can be updated later from the casualty\'s Location section.',
         ].forEach(t => tips.appendChild(el('li', { text: t })));
         box.appendChild(el('details', { className: 'rs-sec', style: 'margin-top:8px;' }, [el('summary', { text: 'Why is it poor indoors?' }), el('div', { className: 'rs-body' }, [tips])]));
     }
@@ -3318,7 +3346,7 @@
         const pos = freshPosition();
         if (!pos) {
             const s = locationSummary();
-            showBlockingError('No current position', `${s.long} You can pin the patient on the map, use the last patient's position, or enter the sector, floor and room.`).then(() => { if (s.state === 'denied' || s.state === 'searching') openLocationHelp(); });
+            showBlockingError('No current position', `${s.long} You can pin the casualty on the map, use the last casualty's position, or enter the sector, floor and room.`).then(() => { if (s.state === 'denied' || s.state === 'searching') openLocationHelp(); });
             return;
         }
         const cls = MITTLib.classifyLocationAccuracy(pos.acc);
@@ -3329,7 +3357,7 @@
         saveState();
         renderResultScreen(entry, { keepDetailsOpen: true });
         openLocationEditor();
-        showToast(cls.warning ? `Position saved (±${Math.round(pos.acc)} m, rough). Pin it on the map if you can.` : 'Patient location updated from the phone.', { alert: cls.warning });
+        showToast(cls.warning ? `Position saved (±${Math.round(pos.acc)} m, rough). Pin it on the map if you can.` : 'Casualty location updated from the phone.', { alert: cls.warning });
     }
     // Indoors several casualties are often together: reuse the most recently positioned other patient.
     function copyLocationFromPrevious() {
@@ -3337,7 +3365,7 @@
         if (!entry) return;
         const others = liveRecords().filter(e => e.uid !== entry.uid && locationForEntry(e) && locationForEntry(e).lat)
             .sort((a, b) => ((locationForEntry(b).timestamp || b.updatedAt || 0) - (locationForEntry(a).timestamp || a.updatedAt || 0)));
-        if (!others.length) { showToast('No other patient has a position yet.'); return; }
+        if (!others.length) { showToast('No other casualty has a position yet.'); return; }
         const src = others[0], loc = locationForEntry(src);
         entry.locationConfidence = src.locationConfidence === 'manual-corrected' ? 'manual-corrected' : (MITTLib.classifyLocationAccuracy(loc.acc).warning ? 'gps-approximate' : 'gps-exact');
         if (!entry.sector && src.sector) entry.sector = src.sector;
@@ -3374,8 +3402,8 @@
     function openPatientInMaps() {
         const entry = currentEntry();
         const loc = locationForEntry(entry);
-        if (!loc || !loc.lat) { showToast('No coordinates for this patient yet.'); return; }
-        openMapsChooser([{ lat: Number(loc.lat), lng: Number(loc.lng), id: entry.id, category: entry.category }], `Patient ${entry.id}`);
+        if (!loc || !loc.lat) { showToast('No coordinates for this casualty yet.'); return; }
+        openMapsChooser([{ lat: Number(loc.lat), lng: Number(loc.lng), id: entry.id, category: entry.category }], `Casualty ${entry.id}`);
     }
     function applyLocationQuickAction(action) {
         const entry = currentEntry();
@@ -3658,7 +3686,7 @@
         const d = joinDraft;
         if (!d) return;
         const known = !!(d.c && d.p);
-        setText('join-title', known ? `Join incident ${d.c}` : 'Join an incident');
+        setText('join-title', known ? `${d.c === DEMO_JOIN.c ? 'Practice: join' : 'Join'} incident ${d.c}` : 'Join an incident');
         $('join-code-part').style.display = known ? 'none' : '';
         document.querySelectorAll('#join-who .setup-chip').forEach(b => { const on = b.dataset.role === d.role; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
         jobChips($('join-jobs'), d.job, (v) => { d.job = v; joinRender(); });
@@ -3782,7 +3810,7 @@
         saveState(); showToast(t);
     }
     async function resetApp() {
-        const ok = await inAppConfirm({ title: 'Change user or role?', message: 'All patient data stays on this device.', okLabel: 'Change name or role', cancelLabel: 'Keep as I am' });
+        const ok = await inAppConfirm({ title: 'Change user or role?', message: 'All patient data stays on this phone.', okLabel: 'Change name or role', cancelLabel: 'Keep as I am' });
         if (ok) { commitDirtyFields('User change'); showScreen('intro-screen'); }
     }
 
@@ -3791,17 +3819,17 @@
         // Only an existing, saved record on the result screen can be renamed. On the question screen
         // this only changes the ID the NEW patient will receive (the old bug renamed the previous patient).
         const onResult = !!inResult && !!currentEntry();
-        if (!onResult && (pendingReTriageUid || pendingCorrectionUid)) { showToast('This updates an existing patient — change the ID on the patient screen afterwards.', { long: true }); return; }
-        const newIdRaw = await inAppPrompt({ title: 'Edit Patient ID', message: 'Type the ID from the physical tag (or close this and tap 📷 to scan it):', defaultValue: currentPatientId });
+        if (!onResult && (pendingReTriageUid || pendingCorrectionUid)) { showToast('This updates an existing casualty — change the ID on the casualty screen afterwards.', { long: true }); return; }
+        const newIdRaw = await inAppPrompt({ title: 'Edit Casualty ID', message: 'Type the ID from the physical tag (or close this and tap 📷 to scan it):', defaultValue: currentPatientId });
         if (newIdRaw === null) return;
         await applyPatientIdChange(newIdRaw, onResult);
     }
     async function applyPatientIdChange(newIdRaw, onResult) {
         const newId = String(newIdRaw || '').trim();
         if (!newId || newId === currentPatientId) return;
-        if (newId.length > MITTLib.FIELD_INPUT_LIMITS.id) { showBlockingError('ID too long', `Patient IDs can be up to ${MITTLib.FIELD_INPUT_LIMITS.id} characters.`); return; }
+        if (newId.length > MITTLib.FIELD_INPUT_LIMITS.id) { showBlockingError('ID too long', `Casualty IDs can be up to ${MITTLib.FIELD_INPUT_LIMITS.id} characters.`); return; }
         const clash = liveRecords().find(e => e.id === newId && (!onResult || e.uid !== currentEntry().uid));
-        if (clash) { showBlockingError('ID already in use', `${newId} is already used by another patient (${catShort(clash.category)}, triaged ${fmtTime(clash.createdAt || clash.timestamp)}). Choose a different ID, or open that patient from the log.`); return; }
+        if (clash) { showBlockingError('ID already in use', `${newId} is already used by another casualty (${catShort(clash.category)}, triaged ${fmtTime(clash.createdAt || clash.timestamp)}). Choose a different ID, or open that casualty from the log.`); return; }
         const oldId = currentPatientId;
         currentPatientId = newId;
         setText('q-patient-id', newId); setText('r-patient-id', newId);
@@ -3815,7 +3843,10 @@
     }
     function addDemoText(text) {
         const field = $('p-demos');
-        field.value = field.value.trim() ? field.value.trim() + ' / ' + text : text;
+        // Tapping one again does not add it twice, and Adult/Child and Male/Female replace each other.
+        const pair = { Adult: 'Child', Child: 'Adult', Male: 'Female', Female: 'Male' }[text];
+        const parts = field.value.split(' / ').map(x => x.trim()).filter(x => x && x !== text && x !== pair);
+        field.value = parts.concat(text).join(' / ');
         markDirty('p-demos'); commitDirtyFields('Demographics quick button');
     }
     function addInjuryText(text) {
@@ -3925,7 +3956,7 @@
         const isLog = id === 'log-screen';
         dash.classList.toggle('log', isLog);   // the log shows on scene / total in the same compact strip
         $('evac-summary').style.display = isLog ? 'block' : 'none';
-        setText('dash-legend', isLog ? 'On scene / total' : 'On scene and not handed over (totals in the Patient log)');
+        setText('dash-legend', isLog ? 'On scene / total' : 'On scene and not handed over (totals in the Casualty log)');
         $('oh-primary').textContent = id === 'result-screen' ? 'Next casualty' : 'Triage';
         // A pending re-triage / correction never lingers: leaving the relevant screens cancels it.
         if (pendingReTriageUid && id !== 'home-screen' && id !== 'question-screen') pendingReTriageUid = null;
@@ -3973,7 +4004,7 @@
         const squash = x => String(x || '').replace(/\s+/g, '').toUpperCase();
         const existing = liveRecords().find(e => e.id === val) || liveRecords().find(e => squash(e.id) === squash(val));
         if (existing) {
-            const again = await inAppConfirm({ title: `${existing.id} already exists`, message: `This ID belongs to a patient already on this device (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME patient? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same patient — re-triage', cancelLabel: 'Different patient — re-enter ID' });
+            const again = await inAppConfirm({ title: `${existing.id} already exists`, message: `This ID belongs to a casualty already on this phone (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME casualty? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same casualty — re-triage', cancelLabel: 'Different casualty — re-enter ID' });
             if (!again) { $('manual-id-input').focus(); return; }
             const rt = MITTLib.canReTriage(userRole, existing.category);
             if (!rt.ok) { $('manual-id-modal').style.display = 'none'; showBlockingError('Clinician needed', rt.why); return; }
@@ -4156,7 +4187,7 @@
         if (n && open.id === MITTLib.nextAutoId(idPrefix(), open.tool, n, []).id && n >= patientCounter) { patientCounter = n + 1; ls('mit_patient_counter', patientCounter); }
         logAudit('TRIAGE_NOT_FINISHED', open.id, `The app closed or reloaded during ${open.tool || ''} triage started ${fmtTime(open.at)}${open.answered ? '' : ' (no question answered yet)'}; nothing was saved for this ID.`, Date.now());
         if (!open.answered) return;
-        setTimeout(() => inAppConfirm({ title: 'Triage not finished', message: `The app closed before ${open.id} was saved, so there is no record for that patient. Triage them again. The next new casualty will get a different ID.`, okLabel: 'OK', alertOnly: true }), 600);
+        setTimeout(() => inAppConfirm({ title: 'Triage not finished', message: `The app closed before ${open.id} was saved, so there is no record for that casualty. Triage them again. The next new casualty will get a different ID.`, okLabel: 'OK', alertOnly: true }), 600);
     }
     async function confirmCancelCase() {
         const ok = await inAppConfirm({ title: 'Stop this triage?', message: 'The answers so far are thrown away and nothing is saved for this casualty.', okLabel: 'Throw away answers', cancelLabel: 'Keep going', danger: true, preferCancel: true });
@@ -4418,7 +4449,7 @@
         $('time-offset').value = '0';
         const ccsBtn = $('btn-ccs');
         ccsBtn.textContent = entry.atCcs ? 'At the casualty clearing station ✓ (tap to undo)' : 'Mark as at the casualty clearing station';
-        ccsBtn.style.backgroundColor = entry.atCcs ? 'var(--nhs-green)' : '';
+        ccsBtn.style.backgroundColor = entry.atCcs ? 'var(--fill-green)' : '';
         const evacBtn = $('btn-evac');
         evacBtn.textContent = entry.evacuated ? 'Mark as ON SCENE (undo evacuation)' : 'Mark as EVACUATED';
         evacBtn.style.backgroundColor = entry.evacuated ? '#555' : 'var(--nhs-dark-blue)';
@@ -4432,6 +4463,11 @@
         updateReassessPill(entry);
         renderDueChips();
         showScreen('result-screen');
+        // A screen reader hears the result, and carries on from it (it used to be left at the top of the page).
+        if (!opts.keepDetailsOpen) {
+            tag.focus({ preventScroll: true });
+            announce(`${catShort(entry.category)}, ${catLabel(entry.category).toLowerCase()}. ${$('action-box').textContent}`, true);
+        }
     }
     function renderResultAlerts(entry) {
         const box = $('result-alerts');
@@ -4456,12 +4492,12 @@
             box.appendChild(card);
         }
         const dups = duplicateIdSet();
-        if (dups.has(entry.id)) box.appendChild(el('div', { className: 'alert-card' }, [el('h4', { text: 'Duplicate ID on this device' }), 'Another record has the same ID. Check the physical tags and change one ID (tap the ID above).']));
+        if (dups.has(entry.id)) box.appendChild(el('div', { className: 'alert-card' }, [el('h4', { text: 'Duplicate ID on this phone' }), 'Another record has the same ID. Check the physical tags and change one ID (tap the ID above).']));
         const conflicts = (entry.importConflicts || []).filter(c => !c.resolved);
         if (conflicts.length) {
-            const card = el('div', { className: 'alert-card' }, [el('h4', { text: `${conflicts.length} unresolved difference(s) from another device` })]);
+            const card = el('div', { className: 'alert-card' }, [el('h4', { text: `${conflicts.length} unresolved difference(s) from another phone` })]);
             const ul = el('ul', { className: 'warn-list' });
-            conflicts.forEach(c => ul.appendChild(el('li', { text: `${c.field}: this device "${c.field === 'category' ? catShort(c.local) : c.local}" vs ${c.from || 'other device'} "${c.field === 'category' ? catShort(c.incoming) : c.incoming}" — ${c.why || ''}` })));
+            conflicts.forEach(c => ul.appendChild(el('li', { text: `${c.field}: this phone "${c.field === 'category' ? catShort(c.local) : c.local}" vs ${c.from || 'other phone'} "${c.field === 'category' ? catShort(c.incoming) : c.incoming}" — ${c.why || ''}` })));
             card.appendChild(ul);
             card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Reviewed — mark resolved', onclick: () => resolveImportConflicts(entry) }));
             box.appendChild(card);
@@ -4653,6 +4689,17 @@
         });
         document.querySelectorAll('.loc-field').forEach(f => f.addEventListener('change', onLocationFieldChange));
         $('intro-device-prefix').addEventListener('input', updateIdExample);
+    }
+    // A drop-down is easy to mis-pick with a thumb, so a less urgent choice by hand takes one more tap.
+    async function onCategoryPicked() {
+        const entry = currentEntry();
+        if (!entry) return;
+        const from = entry.category, to = $('p-cat-override').value;
+        if (to !== from && MITTLib.canChangeCategory(userRole, from, to).ok && !MITTLib.categoryWorsened(from, to)) {
+            const ok = await inAppConfirm({ title: `Change ${entry.id} from ${catShort(from)} to ${catShort(to)}?`, message: 'This is less urgent than now. It is recorded under your name.', okLabel: `Yes, ${catShort(to)}`, cancelLabel: `No, keep ${catShort(from)}` });
+            if (!ok || entry !== currentEntry() || entry.category !== from) { const e = currentEntry(); if (e) $('p-cat-override').value = e.category; return; }
+        }
+        return onCategoryOverride();
     }
     async function onCategoryOverride() {
         const entry = currentEntry();
@@ -4915,7 +4962,7 @@
     async function clearInjuries() {
         const entry = currentEntry();
         if (!entry) return;
-        const ok = await inAppConfirm({ title: 'Clear injury marks?', message: 'Removes all body-map marks for this patient. Notes are kept. This is audited.', okLabel: 'Clear', danger: true });
+        const ok = await inAppConfirm({ title: 'Clear injury marks?', message: 'Removes all body-map marks for this casualty. Notes are kept. This is audited.', okLabel: 'Clear', danger: true });
         if (!ok) return;
         const n = (entry.injuries || []).length;
         const removedText = MITTLib.injuriesToText(entry.injuries || []);
@@ -4956,7 +5003,7 @@
         const status = MITTLib.reassessmentStatus(e, Date.now(), reassessIntervals);
         setText('reassess-summary', `${e.id} — ${catShort(e.category)}${status.dueAt ? ` (due ${fmtTime(status.dueAt)})` : ''}`);
         const note = $('reassess-hcp-note');
-        if (e.category === 'NOT_BREATHING') { note.style.display = userRole === 'HCP' ? 'none' : 'block'; note.textContent = 'This patient needs a healthcare responder. Record your check, and ask a clinician to reassess.'; }
+        if (e.category === 'NOT_BREATHING') { note.style.display = userRole === 'HCP' ? 'none' : 'block'; note.textContent = 'This casualty needs a healthcare responder. Record your check, and ask a clinician to reassess.'; }
         else note.style.display = 'none';
         // Not breathing (Jake, 23 Dec 2026): a clinician decides P1 or Dead after a full assessment, with no MITT
         // questions; anyone else says whether the casualty is still not breathing or is breathing now.
@@ -5014,7 +5061,7 @@
             if (updated.category === 'NOT_BREATHING') {
                 renderResultScreen(updated, { keepDetailsOpen: true });
                 if (userRole === 'HCP') { openPatientMore(); openSection('sec-category', true); setTimeout(() => { $('p-cat-override').focus(); }, 150); }
-                showBlockingError('Patient worsened', userRole === 'HCP' ? 'Set the new category now under "Change category" (for example Dead).' : 'Get a healthcare responder to this patient now.');
+                showBlockingError('Casualty worsened', userRole === 'HCP' ? 'Set the new category now under "Change category" (for example Dead).' : 'Get a healthcare responder to this casualty now.');
                 return;
             }
             showToast(userRole === 'HCP' ? `${updated.id} worsened: choose TST or MITT to re-triage now.` : `${updated.id} worsened: answer the questions again to update the category.`, { long: true });
@@ -5086,6 +5133,7 @@
         return canvas;
     }
     // Numbered steps above a QR code, so both people know exactly what happens next.
+    function nCasualties(n) { return `${n} casualt${Number(n) === 1 ? 'y' : 'ies'}`; }
     function setQrSteps(steps, now) {
         const ol = $('qr-steps');
         clearChildren(ol);
@@ -5131,7 +5179,7 @@
         try { _renderQR($('qrcode'), text, qrSize()); }
         catch (e) { console.error(e); showBlockingError('QR could not be generated', `${e.message}. Use ⇄ Hand over → More options → Export transfer file.`); logAudit('QR_FAILED', entry.id, e.message, Date.now(), { uid: entry.uid }); return; }
         _setCurrentQrText(text);
-        setText('qr-title', `${TRAINING ? 'TRAINING — ' : ''}Patient ${entry.id} — ${catShort(entry.category)}`);
+        setText('qr-title', `${TRAINING ? 'TRAINING — ' : ''}Casualty ${entry.id} — ${catShort(entry.category)}`);
         setQrSteps(['1. The receiver taps 📷 Receive and scans this code', '2. They check the details and tap Accept', '3. Their phone shows a confirmation code — you scan it'], 0);
         setText('qr-summary', _summariseEntry(entry));
         setText('qr-desc', `Show to the receiver. Brightness up. Generated ${fmtTime(wrapper.g)}.`);
@@ -5164,8 +5212,8 @@
         _setCurrentQrText(text);
         setText('qr-title', 'My ID');
         setQrSteps(null);
-        setText('qr-summary', `${triagerName} (${userRole === 'HCP' ? 'clinician' : 'non-clinical'}) • device ${deviceId}`);
-        setText('qr-desc', 'A colleague handing a patient over to you scans this.');
+        setText('qr-summary', `${triagerName} (${userRole === 'HCP' ? 'clinician' : 'not medical'}) • phone ${deviceId}`);
+        setText('qr-desc', 'A colleague handing a casualty over to you scans this.');
         setText('qr-expiry', `Generated ${fmtTime(Date.now())}`);
         $('qr-modal').style.display = 'flex';
     }
@@ -5179,7 +5227,7 @@
             modal.dataset.handoverUid = '';
             const idx = indexByUid(uid);
             setTimeout(() => {
-                setText('handover-step1-state', `Patient ${idx > -1 ? incidentLog[idx].id : ''} — waiting for the receiver's confirmation code.`);
+                setText('handover-step1-state', `Casualty ${idx > -1 ? incidentLog[idx].id : ''} — waiting for the receiver's confirmation code.`);
                 $('handover-flow-modal').style.display = 'flex';
             }, 80);
         }
@@ -5252,6 +5300,7 @@
         ocrStatus('');
         const t = titles[scanMode] || ['📷 Receive', 'Any Major Incident Triage QR. For multi-part transfers keep scanning — the camera stays on and parts can be in any order.'];
         setText('scan-title', t[0]); setText('scan-instruction', t[1]);
+        $('btn-scan-file').style.display = 'none';
         renderScanProgress();
         _safeCleanupScanner(); initScannerInstance();
     }
@@ -5273,11 +5322,18 @@
             .catch(err => {
                 if (html5QrcodeScanner !== inst) return;   // already closed or replaced: nothing to report
                 const msg = (err && err.toString) ? err.toString() : 'Camera error';
-                stopScanner();
-                if (/NotAllowedError|Permission/i.test(msg)) showBlockingError('Camera blocked', 'Allow camera permission for this site, then try again. Or use Paste / transfer file.');
-                else if (/NotFoundError|NoCamera/i.test(msg)) showBlockingError('No camera found', 'Use Paste or a transfer file.');
-                else showBlockingError('Camera error', msg);
+                // The scanner sheet stays open: the ways that need no camera are on it.
+                html5QrcodeScanner = null;
+                scannerNoCamera(/NotAllowedError|Permission/i.test(msg) ? 'The camera is blocked. Allow the camera for this site in the browser settings, then open the scanner again.'
+                    : /NotFoundError|NoCamera/i.test(msg) ? 'No camera found.' : `The camera did not start (${msg}).`);
             });
+    }
+    function scannerNoCamera(why) {
+        const tag = scanMode === 'TAG' || scanMode === 'CARD', receive = scanMode === 'RECEIVE';
+        setText('scan-instruction', `⚠ ${why} ${tag ? 'Tap "Type it" and type the number.' : receive ? 'Paste the code, or import a transfer file.' : 'Paste the code instead.'}`);
+        announce($('scan-instruction').textContent, true);
+        $('btn-ocr').style.display = 'none';
+        $('btn-scan-file').style.display = receive ? 'block' : 'none';
     }
     function _safeCleanupScanner() {
         const inst = html5QrcodeScanner; html5QrcodeScanner = null;
@@ -5349,7 +5405,7 @@
         const plain = cleanTagCode(txt);
         if (scanMode === 'RECEIVE' && plain && !/[{}|]/.test(txt) && txt.length <= 60) { offerTagLookup(plain); return; }
         logAudit('QR_REJECTED', '-', `Unknown format. First chars: ${txt.slice(0, 24)}`, Date.now());
-        showBlockingError('Not a patient code', 'This QR is not a Major Incident Triage code, or it was damaged. Try again, or use a transfer file.');
+        showBlockingError('Not a casualty code', 'This QR is not a Major Incident Triage code, or it was damaged. Try again, or use a transfer file.');
     }
 
     // ---------- Triage tag / wristband codes (barcode, QR or printed number) ----------
@@ -5428,7 +5484,7 @@
         const data = MITTLib.sanitisePatientRecord(rec);
         if (!data || !data.id || !data.category) return false;
         logAudit('SERVER_LOOKUP', code, `Tag found on the commander server: ${data.id}, sent by phone ${rec.reportedBy || '?'}${found.length > 1 ? ` (${found.length} matches; newest shown)` : ''}`, Date.now(), { uid: data.uid });
-        const warnings = [`Recorded on another phone (${rec.reportedBy || 'unknown'}, ${data.triager || 'unknown triager'}) and copied from the commander server. Check it matches the tag on this patient.`];
+        const warnings = [`Recorded on another phone (${rec.reportedBy || 'unknown'}, ${data.triager || 'unknown triager'}) and copied from the commander server. Check it matches the tag on this casualty.`];
         if (found.length > 1) warnings.push(`${found.length} records on the server have this tag number. The newest is shown; check the tag carefully.`);
         renderPreviewModal({ ok: true, data, meta: { schemaVersion: MITTLib.QR_SCHEMA_VERSION, recordVersion: data._rev || 0, sender: data.triager || rec.reportedBy || 'another phone', generatedAt: rec.reportedAt || data.updatedAt, integrityOk: null, warnings } }, { t: 'MIT_SERVER', from: rec.reportedBy || '' });
         return true;
@@ -5438,7 +5494,7 @@
         const hit = findByTag(code);
         if (hit) { showToast(`Opening ${hit.id}`); editEntryByUid(hit.uid); return; }
         if (await offerServerRecord(code)) return;
-        const ok = await inAppConfirm({ title: 'Tag ' + code, message: 'No patient on this phone has this tag number. Start triage for a new patient with this number as the ID?', okLabel: 'Start triage with ' + code, cancelLabel: 'Not now' });
+        const ok = await inAppConfirm({ title: 'Tag ' + code, message: 'No casualty on this phone has this tag number. Start triage for a new casualty with this number as the ID?', okLabel: 'Start triage with ' + code, cancelLabel: 'Not now' });
         if (!ok) return;
         _presetTagId = code;
         initiateTriage(lastTriageTool || 'TST');
@@ -5550,7 +5606,7 @@
         logAudit('HANDOVER_OUT', entry.id, `Care handed to ${name}${role ? ' (' + role + ')' : ''}${dev ? ' device ' + dev : ''}. Not marked evacuated.`, Date.now(), { uid: entry.uid });
         saveState();
         renderResultScreen(entry, { keepDetailsOpen: true });
-        const send = await inAppConfirm({ title: `Handed over to ${name}`, message: `Recorded. ${name} does not yet have this patient's record on their device.\n\nShow the patient QR now so they receive the full record?`, okLabel: 'Show patient QR', cancelLabel: 'Not now' });
+        const send = await inAppConfirm({ title: `Handed over to ${name}`, message: `Recorded. ${name} does not yet have this casualty's record on their phone.\n\nShow the casualty QR now so they receive the full record?`, okLabel: 'Show casualty QR', cancelLabel: 'Not now' });
         if (send) generatePatientQR();
     }
 
@@ -5565,7 +5621,7 @@
         return true;
     }
     function handlePatientWrapper(wrapper) {
-        if (refuseTrainingMismatch(!!wrapper.trn, 'Patient QR')) return;
+        if (refuseTrainingMismatch(!!wrapper.trn, 'Casualty QR')) return;
         if (wrapper.type === 'MIT_FULL_PATIENT' && !wrapper.t) {
             const data = MITTLib.sanitisePatientRecord(wrapper.data || {});
             const meta = { schemaVersion: 1, recordVersion: 0, sender: (data && data.triager) || '', integrityOk: null, warnings: ['Legacy format — no integrity check.'] };
@@ -5576,7 +5632,7 @@
     }
     function handleLegacyPatientScan(text) {
         const parts = text.substring(7).split('|');
-        if (parts.length < 3) { showBlockingError('Invalid patient QR', 'Legacy code is incomplete.'); return; }
+        if (parts.length < 3) { showBlockingError('Invalid casualty QR', 'Legacy code is incomplete.'); return; }
         const data = MITTLib.sanitisePatientRecord({ id: parts[0], category: parts[1], demos: parts[3] || '', allergies: parts[4] || '', notes: parts[5] || '', triager: parts[6] || 'Unknown', tool: 'IMPORT', reason: 'Legacy import', timestamp: Date.now() });
         renderPreviewModal({ ok: !!(data.id && data.category), data, meta: { schemaVersion: 1, recordVersion: 0, sender: data.triager, integrityOk: null, warnings: ['Legacy format — no integrity check.'] }, reason: 'Legacy record missing ID or category' }, { t: 'MIT_LEGACY' });
     }
@@ -5597,7 +5653,7 @@
             return;
         }
         const d = result.data, m = result.meta;
-        if (d.incidentCode && incidentCode && d.incidentCode !== incidentCode) warnings.unshift(`This patient belongs to incident ${d.incidentCode}, but this phone is set to incident ${incidentCode}. Check they are part of this incident before accepting.`);
+        if (d.incidentCode && incidentCode && d.incidentCode !== incidentCode) warnings.unshift(`This casualty belongs to incident ${d.incidentCode}, but this phone is set to incident ${incidentCode}. Check they are part of this incident before accepting.`);
         if (m.integrityOk === false) warnings.unshift('Integrity check FAILED — the data may be corrupted. Ask the sender to show the QR again before accepting.');
         const match = MITTLib.matchIncomingRecord(d, incidentLog);
         let dryRun = null;
@@ -5609,7 +5665,7 @@
         }
         const chip = el('span', { className: 'cat-chip cat-bg-' + d.category, text: `${catShort(d.category)} (${catLabel(d.category)})` });
         appendRow(content, 'Category', chip);
-        appendRow(content, 'Patient ID', d.id);
+        appendRow(content, 'Casualty ID', d.id);
         appendRow(content, 'Reason', d.reason);
         appendRow(content, 'Action', d.action);
         appendRow(content, 'Demographics', d.demos);
@@ -5630,15 +5686,15 @@
         const plan = el('div', { className: 'alert-card info' });
         if (match.how === 'collision') {
             plan.className = 'alert-card';
-            plan.appendChild(el('h4', { text: 'Same ID as a DIFFERENT patient on this device' }));
-            plan.appendChild(el('p', { text: `This device already has a different patient called ${d.id}. The incoming patient will be imported as ${MITTLib.collisionSafeId(d.id, d, incidentLog)}. Check the physical tag.` }));
+            plan.appendChild(el('h4', { text: 'Same ID as a DIFFERENT casualty on this phone' }));
+            plan.appendChild(el('p', { text: `This phone already has a different casualty called ${d.id}. The incoming casualty will be imported as ${MITTLib.collisionSafeId(d.id, d, incidentLog)}. Check the physical tag.` }));
         } else if (match.index > -1) {
-            plan.appendChild(el('h4', { text: `Updates existing patient ${incidentLog[match.index].id}${match.how === 'legacy-id' ? ' (matched by ID only — older sender)' : ''}` }));
+            plan.appendChild(el('h4', { text: `Updates existing casualty ${incidentLog[match.index].id}${match.how === 'legacy-id' ? ' (matched by ID only — older sender)' : ''}` }));
             if (dryRun.changes.length) plan.appendChild(el('ul', { className: 'change-list' }, dryRun.changes.map(c => el('li', { text: describeChange(c) }))));
-            else plan.appendChild(el('p', { text: 'No new information — this device already has everything in this QR.' }));
+            else plan.appendChild(el('p', { text: 'No new information — this phone already has everything in this QR.' }));
             dryRun.conflicts.forEach(c => plan.appendChild(renderConflictChoice(c)));
         } else {
-            plan.appendChild(el('h4', { text: 'New patient for this device' }));
+            plan.appendChild(el('h4', { text: 'New casualty for this phone' }));
             const cands = MITTLib.findDuplicateCandidates(d, incidentLog, { threshold: 0.65 });
             if (cands.length) plan.appendChild(el('p', { text: `Possible duplicate of ${cands.slice(0, 3).map(c => `${c.candidate.id} (${Math.round(c.score * 100)}%)`).join(', ')} — you will be asked to confirm.` }));
         }
@@ -5662,7 +5718,7 @@
         const incomingAttrs = perm.ok ? { type: 'radio', name, value: 'incoming' } : { type: 'radio', name, value: 'incoming', disabled: 'disabled' };
         return el('div', { className: 'conflict-row' }, [
             el('strong', { text: `⚠ ${c.field === 'category' ? 'Category' : 'Demographics'} differ: ${c.why}` }),
-            el('label', null, [el('input', { type: 'radio', name, value: 'local', checked: 'checked' }), `Keep this device's: ${show(c.local)}`]),
+            el('label', null, [el('input', { type: 'radio', name, value: 'local', checked: 'checked' }), `Keep this phone's: ${show(c.local)}`]),
             el('label', null, [el('input', incomingAttrs), `Use incoming: ${show(c.incoming)}`]),
             perm.ok ? null : el('small', { text: perm.why }),
         ].filter(Boolean));
@@ -5721,7 +5777,7 @@
             if (!entry.uid) entry.uid = MITTLib.makeUid();
             if (match.how === 'collision') {
                 entry.id = MITTLib.collisionSafeId(data.id, data, incidentLog);
-                entry.importConflicts = [{ field: 'id', local: data.id, incoming: entry.id, why: 'Same ID as a different local patient — imported under a new ID. Check the physical tag.', from: sender, at: Date.now() }];
+                entry.importConflicts = [{ field: 'id', local: data.id, incoming: entry.id, why: 'Same ID as a different local casualty — imported under a new ID. Check the physical tag.', from: sender, at: Date.now() }];
                 logAudit('IMPORT_ID_COLLISION', entry.id, `Incoming ${data.id} (uid ${data.uid}) differs from local ${data.id}; stored as ${entry.id}`, Date.now(), { uid: entry.uid });
             }
             entry.handoverState = 'received'; entry.receivedFrom = sender; entry.receivedAt = Date.now();
@@ -5764,9 +5820,9 @@
         if (action === 'cancel') { logAudit('QR_DECLINED', _pendingImport.data.id, 'Declined after duplicate warning', Date.now()); _pendingImport = null; return; }
         if (action === 'merge-into') {
             const picked = document.querySelector('input[name="dup-pick"]:checked');
-            if (!picked) { showToast('Select a patient to merge into'); $('dup-warn-modal').style.display = 'flex'; return; }
+            if (!picked) { showToast('Select a casualty to merge into'); $('dup-warn-modal').style.display = 'flex'; return; }
             const idx = incidentLog.findIndex(e => e.uid === picked.value || e.id === picked.value);
-            if (idx === -1) { showBlockingError('Patient not found', 'That patient is no longer on this device. Nothing was imported.'); _pendingImport = null; return; }
+            if (idx === -1) { showBlockingError('Casualty not found', 'That casualty is no longer on this phone. Nothing was imported.'); _pendingImport = null; return; }
             _commitImport({ mergeIntoUid: incidentLog[idx].uid });
             return;
         }
@@ -5781,7 +5837,7 @@
         try { _renderQR($('qrcode'), text, 260); } catch (e) { showBlockingError('ACK QR failed', e.message); return; }
         _setCurrentQrText(text);
         setText('qr-title', `Received ${entry.id} — show this to the sender`);
-        setQrSteps(['1. Patient accepted on this phone', '2. Show this confirmation code to the sender', '3. The sender scans it — then you are both done'], 1);
+        setQrSteps(['1. Casualty accepted on this phone', '2. Show this confirmation code to the sender', '3. The sender scans it — then you are both done'], 1);
         setText('qr-summary', `Receiver: ${ack.rcv} • device ${deviceId}`);
         setText('qr-desc', 'The sender scans this to confirm the handover.');
         setText('qr-expiry', `Generated ${fmtTime(ack.g)}`);
@@ -5805,7 +5861,7 @@
         const rcv = payload.rcv || 'Unknown';
         if (idx === -1) {
             logAudit('ACK_UNMATCHED', payload.pid || '-', `ACK from ${rcv} for a patient not on this device`, Date.now());
-            showAckResult(false, 'Not recorded', `This acknowledgement is for patient ${payload.pid || '?'}, which is not on this device. Nothing was changed.`);
+            showAckResult(false, 'Not recorded', `This confirmation code is for casualty ${payload.pid || '?'}, which is not on this phone. Nothing was changed.`);
             return;
         }
         const entry = incidentLog[idx];
@@ -5845,15 +5901,15 @@
         return liveRecords();
     }
     function scopeLabel(scope) {
-        if (!scope || scope.type === 'all') return 'All patients';
-        if (scope.type === 'patient') { const i = indexByUid(scope.uid); return i > -1 ? `Patient ${incidentLog[i].id}` : 'One patient'; }
+        if (!scope || scope.type === 'all') return 'All casualties';
+        if (scope.type === 'patient') { const i = indexByUid(scope.uid); return i > -1 ? `Casualty ${incidentLog[i].id}` : 'One casualty'; }
         if (scope.type === 'sector') return `Sector: ${scope.sector}`;
-        return 'On-scene patients only';
+        return 'On-scene casualties only';
     }
     function populateScopeSelect(scope) {
         const sel = $('transfer-scope');
         clearChildren(sel);
-        const opts = [[{ type: 'all' }, `All patients (${liveRecords().length})`], [{ type: 'onscene' }, `On-scene only (${liveRecords().filter(e => !e.evacuated).length})`]];
+        const opts = [[{ type: 'all' }, `All casualties (${liveRecords().length})`], [{ type: 'onscene' }, `On-scene only (${liveRecords().filter(e => !e.evacuated).length})`]];
         const sectors = {};
         liveRecords().forEach(e => { const s = e.sector || '(no sector)'; sectors[s] = (sectors[s] || 0) + 1; });
         Object.keys(sectors).sort().forEach(s => opts.push([{ type: 'sector', sector: s }, `Sector: ${s} (${sectors[s]})`]));
@@ -5878,7 +5934,7 @@
     }
     function openAllPatientsTransfer(scope) {
         commitDirtyFields('Before transfer');
-        if (!liveRecords().length) { showToast('No patients to send.'); return; }
+        if (!liveRecords().length) { showToast('No casualties to send.'); return; }
         _transferScope = (scope && scope.type) ? scope : { type: 'all' };
         populateScopeSelect(_transferScope);
         $('transfer-include-audit').checked = false;
@@ -5909,7 +5965,7 @@
         const scope = selectedScope();
         const includeAudit = $('transfer-include-audit').checked;
         const records = recordsForScope(scope);
-        if (!records.length) { showBlockingError('Nothing to send', 'No patients match that choice.'); return null; }
+        if (!records.length) { showBlockingError('Nothing to send', 'No casualties match that choice.'); return null; }
         // Showing the codes marks each record "not confirmed yet"; that must not count as a change to what is sent.
         const contentKey = MITTLib.fnv1a(MITTLib.canonicalJSON(records.map(r => { const c = MITTLib.clonePatientRecord(r); delete c.handoverState; delete c.handoverAt; delete c.handoverPrev; return c; }))) + '|' + JSON.stringify(scope) + '|' + includeAudit + '|' + (includeAudit ? auditLog.length : 0);
         const opts = {
@@ -5975,7 +6031,7 @@
         try { _renderQR($('all-transfer-qrcode'), texts[_allTransferChunkIndex], qrSize()); }
         catch (e) { stopAutoCycle(); showBlockingError('QR could not be generated', `${e.message}. Use "Export transfer file instead".`); return; }
         const n = _allTransfer.payload.n;
-        setText('all-transfer-title', total === 1 ? 'Send patients' : `Send patients — QR ${idx} of ${total}`);
+        setText('all-transfer-title', total === 1 ? 'Send casualties' : `Send casualties — QR ${idx} of ${total}`);
         setText('all-transfer-meta', `${scopeLabel(_allTransfer.payload.scope)} • ${n} record${n === 1 ? '' : 's'} • transfer ${_allTransfer.transferId}`);
         setText('all-transfer-desc', (total === 1 ? '1. The receiver taps 📷 Receive and scans this code. ' : '1. The receiver taps 📷 Receive and keeps the camera on these codes (any order; repeats are ignored). ') + '2. They tap Accept and show you a confirmation code. 3. You tap "Scan their confirmation" below.');
         setText('all-transfer-progress', total === 1 ? `Check code ${MITTLib.shortCodeFromHash(_allTransfer.payload.h)}` : `Part ${idx} of ${total} • check code ${MITTLib.shortCodeFromHash(_allTransfer.payload.h)}`);
@@ -6053,14 +6109,14 @@
         if (!t) return;
         downloadBlob(`${filePrefix()}transfer_${deviceId}_${t.transferId}_${stamp()}.json`, t.text, 'application/json');
         logAudit('TRANSFER_FILE_EXPORTED', '-', `Transfer ${t.transferId}, ${t.payload.n} record(s), hash ${t.payload.h}`, Date.now());
-        showToast('Transfer file saved. Move it to the other device and use "Import transfer file".', { long: true });
+        showToast('Transfer file saved. Move it to the other phone and use "Import transfer file".', { long: true });
     }
     async function shareAllPatientsFile() {
         const t = buildTransferFileForScope();
         if (!t) return;
         const file = new File([t.text], `${filePrefix()}transfer_${deviceId}_${t.transferId}.json`, { type: 'application/json' });
         if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-            try { await navigator.share({ files: [file], title: 'Major Incident Triage patient transfer' }); logAudit('TRANSFER_FILE_SHARED', '-', `Transfer ${t.transferId}`, Date.now()); }
+            try { await navigator.share({ files: [file], title: 'Major Incident Triage casualty transfer' }); logAudit('TRANSFER_FILE_SHARED', '-', `Transfer ${t.transferId}`, Date.now()); }
             catch (e) { if (e && e.name !== 'AbortError') showBlockingError('Share failed', `${e.message}. Use "Export transfer file".`); }
         } else { showToast('Share not supported here — saving the file instead.'); exportAllPatientsFile(); }
     }
@@ -6077,7 +6133,7 @@
             logAudit('TRANSFER_FILE_OPENED', '-', `${file.name} (${file.size} bytes)`, Date.now());
             if (parsed && parsed.t === 'MIT_ALL') handleAllPatientsWrapper(parsed);
             else if (parsed && parsed.format === 'MITT_ARCHIVE') showBlockingError('This is an incident archive', 'Archives are records for debrief/inquiry, not transfers. Ask the sender for a transfer file.');
-            else showBlockingError('Not a transfer file', 'This file is not a Major Incident Triage patient transfer.');
+            else showBlockingError('Not a transfer file', 'This file is not a Major Incident Triage casualty transfer.');
         };
         reader.readAsText(file);
     }
@@ -6175,16 +6231,16 @@
         clearChildren(warn);
         const warnings = (meta.warnings || []).slice();
         const otherIncident = r.data.filter(d => d.incidentCode && incidentCode && d.incidentCode !== incidentCode);
-        if (otherIncident.length) warnings.unshift(`${otherIncident.length} patient(s) belong to a different incident (${Array.from(new Set(otherIncident.map(d => d.incidentCode))).join(', ')}); this phone is set to ${incidentCode}. Check before accepting.`);
-        if (plan.collisions.length) warnings.push(`${plan.collisions.length} patient(s) have the same ID as a DIFFERENT patient here and will be imported under new IDs: ${plan.collisions.map(c => `${c.originalId} → ${c.newId}`).join(', ')}.`);
+        if (otherIncident.length) warnings.unshift(`${nCasualties(otherIncident.length)} belong to a different incident (${Array.from(new Set(otherIncident.map(d => d.incidentCode))).join(', ')}); this phone is set to ${incidentCode}. Check before accepting.`);
+        if (plan.collisions.length) warnings.push(`${nCasualties(plan.collisions.length)} have the same ID as a DIFFERENT casualty here and will be imported under new IDs: ${plan.collisions.map(c => `${c.originalId} → ${c.newId}`).join(', ')}.`);
         const conflicts = plan.report.filter(x => x.conflicts && x.conflicts.length);
-        if (conflicts.length) warnings.push(`${conflicts.length} patient(s) have differences that will NOT be applied automatically (e.g. a lower category). They will be flagged for review.`);
+        if (conflicts.length) warnings.push(`${nCasualties(conflicts.length)} have differences that will NOT be applied automatically (e.g. a lower category). They will be flagged for review.`);
         if (plan.nearDuplicates.length) warnings.push(`Possible duplicates (different ID, matching demographics/GPS): ${plan.nearDuplicates.slice(0, 5).map(x => `${x.incoming.id} ~ ${x.candidates[0].candidate.id}`).join('; ')}. Imported separately — check tags.`);
         warn.style.display = warnings.length ? 'block' : 'none';
         if (warnings.length) { warn.appendChild(el('h4', { text: 'Check before accepting' })); warn.appendChild(el('ul', { className: 'warn-list' }, warnings.map(w => el('li', { text: w })))); }
         const list = $('bulk-receive-list');
         clearChildren(list);
-        list.appendChild(el('div', { className: 'clinical-note', text: `${plan.imported} new • ${plan.merged} update existing patients • ${plan.collisions.length} renamed (ID clash)` }));
+        list.appendChild(el('div', { className: 'clinical-note', text: `${plan.imported} new • ${plan.merged} update existing casualties • ${plan.collisions.length} renamed (ID clash)` }));
         r.data.forEach((d, i) => {
             const rep = plan.report[i] || {};
             const row = el('div', { style: 'padding:8px 0; border-bottom:1px solid rgba(0,0,0,0.08);' }, [
@@ -6239,8 +6295,8 @@
         const text = MITTLib.toAsciiJSON(ack);
         try { _renderQR($('qrcode'), text, 260); } catch (e) { showToast(`Imported ${plan.imported} new, ${plan.merged} updated.`); return; }
         _setCurrentQrText(text);
-        setText('qr-title', `Received ${r.data.length} patient(s) — show this to the sender`);
-        setQrSteps(['1. Patients accepted on this phone', '2. Show this confirmation code to the sender', '3. The sender scans it — then you are both done'], 1);
+        setText('qr-title', `Received ${nCasualties(r.data.length)} — show this to the sender`);
+        setQrSteps(['1. Casualties accepted on this phone', '2. Show this confirmation code to the sender', '3. The sender scans it — then you are both done'], 1);
         setText('qr-summary', `${plan.imported} new • ${plan.merged} updated • receiver ${triagerName}`);
         setText('qr-desc', 'The sender scans this to confirm the transfer arrived.');
         setText('qr-expiry', `Transfer ${r.meta.transferId || '-'}`);
@@ -6250,7 +6306,7 @@
     function handleTransferAck(ack) {
         if (MITTLib.verifyAckIntegrity(ack) === false) { showBlockingError('Confirmation damaged', 'Ask the receiver to show it again.'); return; }
         const sent = sentTransfers[ack.tid];
-        if (!sent) { logAudit('TRANSFER_ACK_UNMATCHED', '-', `Unknown transfer ${ack.tid} from ${ack.rcv}`, Date.now()); showAckResult(false, 'Not recorded', `This confirmation is for transfer ${ack.tid || '?'}, which this device did not send recently. Nothing was changed.`); return; }
+        if (!sent) { logAudit('TRANSFER_ACK_UNMATCHED', '-', `Unknown transfer ${ack.tid} from ${ack.rcv}`, Date.now()); showAckResult(false, 'Not recorded', `This confirmation is for transfer ${ack.tid || '?'}, which this phone did not send recently. Nothing was changed.`); return; }
         const complete = ack.ph === sent.payloadHash && ack.n === sent.count;
         sent.uids.forEach(uid => {
             const i = indexByUid(uid); if (i === -1) return;
@@ -6263,7 +6319,7 @@
         logAudit(complete ? 'TRANSFER_CONFIRMED' : 'TRANSFER_CONFIRMED_MISMATCH', '-', `Transfer ${ack.tid}: receiver ${ack.rcv}${ack.dev ? ' device ' + ack.dev : ''} confirmed ${ack.n} record(s) (sent ${sent.count}); patients ${sent.ids.join(', ')}`, Date.now());
         saveState();
         closeAllTransferModal();
-        if (complete) showAckResult(true, 'Transfer confirmed', `${ack.rcv} received all ${sent.count} patient(s) (${ack.imp || 0} new, ${ack.mrg || 0} updated on their device).`);
+        if (complete) showAckResult(true, 'Transfer confirmed', `${ack.rcv} received all ${nCasualties(sent.count)} (${ack.imp || 0} new, ${ack.mrg || 0} updated on their phone).`);
         else showAckResult(false, 'Transfer mismatch', `The receiver confirmed ${ack.n} record(s) but ${sent.count} were sent, or a different version. Send again.`);
     }
 
@@ -6417,7 +6473,7 @@
         renderVoidNote(f);
         $('log-count').classList.toggle('on', !!(f || q));
         setText('log-count-text', f || q ? `Showing ${rows.length} of ${incidentLog.length}${f === '__alerts' ? ', most urgent first' : ''}` : '');
-        if (!rows.length) { tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: incidentLog.length ? 'No patients match.' : 'No patients yet.' })])); return; }
+        if (!rows.length) { tbody.appendChild(el('tr', null, [el('td', { colspan: '6', text: incidentLog.length ? 'No casualties match.' : 'No casualties yet.' })])); return; }
         rows.forEach(({ e: row, i }) => {
             const tr = el('tr', { className: 'clickable-row', onclick: () => openFromLog(row.uid) });
             const tq = row.interventions && row.interventions['Tourniquet'];
@@ -6445,7 +6501,7 @@
             if (cmdUnsent(row.uid)) td.appendChild(el('span', { className: 'reassess-pill overdue', text: 'Not sent to commander' }));
             if (!voided && !handed && row.category !== 'DEAD' && row.lastDeteriorationAt && now - row.lastDeteriorationAt < 30 * 60 * 1000) td.appendChild(el('span', { className: 'deteriorate-flag', text: 'DETERIORATING' }));
             if ((row.importConflicts || []).some(c => !c.resolved)) td.appendChild(el('span', { className: 'deteriorate-flag', text: 'REVIEW' }));
-            const hs = { pending: ['due-soon', 'Not confirmed yet'], accepted: ['ok', `Handed to ${row.handoverTo || 'another phone'} ${fmtTime(row.handoverAt)}`], 'accepted-outdated': ['overdue', 'Receiver has OLD version'], 'handed-over': ['ok', `Care → ${row.handoverTo || ''}`], received: ['ok', `From ${row.receivedFrom || 'other device'}`] }[row.handoverState];
+            const hs = { pending: ['due-soon', 'Not confirmed yet'], accepted: ['ok', `Handed to ${row.handoverTo || 'another phone'} ${fmtTime(row.handoverAt)}`], 'accepted-outdated': ['overdue', 'Receiver has OLD version'], 'handed-over': ['ok', `Care → ${row.handoverTo || ''}`], received: ['ok', `From ${row.receivedFrom || 'other phone'}`] }[row.handoverState];
             if (hs) td.appendChild(el('span', { className: 'reassess-pill ' + hs[0], text: hs[1] }));
             if (row.highRisk) td.appendChild(el('strong', { style: 'color:red;', text: ' [HIGH RISK] ' }));
             const parts = [];
@@ -6533,7 +6589,7 @@
         const body = incidentLog.slice().sort((a, b) => (a.createdAt || a.timestamp || 0) - (b.createdAt || b.timestamp || 0)).map(r => {
             const ints = Object.entries(r.interventions || {}).map(([k, v]) => `${k} ${v && v.ts ? when(v.ts) : (v && v.time) || ''}`.trim());
             const more = [r.demos, r.allergies && `Allergies: ${r.allergies}`, ints.length && `Interventions: ${ints.join('; ')}`, (r.injuries || []).length && `Injuries: ${MITTLib.injuriesToText(r.injuries)}`, r.notes, r.evacuated && `Evacuated${r.evacVehicle ? ' by ' + r.evacVehicle : ''}${r.evacDest ? ' to ' + r.evacDest : ''}`, r.handoverTo && `Handed over to ${r.handoverTo}`].filter(Boolean).join('. ');
-            return el('tr', null, [r.id + (r.cardNo ? ` (card ${r.cardNo})` : ''), when(r.createdAt || r.timestamp), when(r.timestamp), `${catShort(r.category)}${r.tool ? ' (' + r.tool + ')' : ''}`, r.reason || '', [r.sector, r.landmark, r.area].filter(Boolean).join(', '), more, r.triager || ''].map(t => el('td', { text: t })));
+            return el('tr', null, [r.id + (r.cardNo ? ` (card ${r.cardNo})` : '') + (r.voidedAt ? ' (recorded in error)' : ''), when(r.createdAt || r.timestamp), when(r.timestamp), `${catShort(r.category)}${r.tool ? ' (' + r.tool + ')' : ''}`, r.reason || '', [r.sector, r.landmark, r.area].filter(Boolean).join(', '), more, r.triager || ''].map(t => el('td', { text: t })));
         });
         area.appendChild(el('table', null, [el('thead', null, [el('tr', null, ['Casualty', 'First seen', 'Last triage', 'Category', 'Reason', 'Place', 'Details', 'By'].map(t => el('th', { text: t })))]), el('tbody', null, body)]));
         logAudit('LOG_PRINTED', '-', `${incidentLog.length} records`, now);
@@ -6576,7 +6632,7 @@
         logAudit('AUDIT_VERIFIED', '-', `${v.ok ? 'Intact' : 'BROKEN at entry ' + (v.brokenAt + 1) + ': ' + v.reason}; ${v.count} entries; head ${v.headHash}`, Date.now());
         saveState();
         inAppConfirm({ title: v.ok ? 'Audit trail intact' : '⚠ Audit trail BROKEN', message: v.ok
-            ? `All ${v.count} entries on this device verify (hash chain unbroken).\n\nHead hash (write this down or photograph it — it lets anyone later prove the trail has not been altered):\n${v.headHash}\n\nImported rows from other devices: ${importedAudit.length}.`
+            ? `All ${v.count} entries on this phone verify (hash chain unbroken).\n\nHead hash (write this down or photograph it — it lets anyone later prove the trail has not been altered):\n${v.headHash}\n\nImported rows from other devices: ${importedAudit.length}.`
             : `Verification failed at entry ${v.brokenAt + 1} (${v.reason}). Entries after this point cannot be trusted as unaltered. Export the archive and report this.`, okLabel: 'OK', alertOnly: true, danger: !v.ok });
     }
     // What is still open on this phone, for the end-of-incident question.
@@ -6601,24 +6657,24 @@
     async function finishIncident() {
         try { commitDirtyFields('Finish'); } catch (e) {}
         const n = incidentLog.length;
-        if (!n) { showToast('There are no patients on this phone to save.'); return; }
+        if (!n) { showToast('There are no casualties on this phone to save.'); return; }
         const open = openItemsText();
         const ok = await inAppConfirm({ title: 'Finish and save the record?', message: `${open ? open + '\n\n' : ''}This saves one file with all ${n} ${TRAINING ? 'practice ' : ''}record${n === 1 ? '' : 's'} and the audit trail, for the debrief or an inquiry. Nothing is deleted.`, okLabel: 'Save the record', cancelLabel: 'Not yet' });
         if (!ok) return;
         const digest = await saveArchiveAndCheck();
-        if (!digest) { showToast('Nothing was deleted. Try again, or use Patient log → Records & exports.', { long: true }); return; }
+        if (!digest) { showToast('Nothing was deleted. Try again, or use Casualty log → Records & exports.', { long: true }); return; }
         const clear = await inAppConfirm(Object.assign({ title: 'Record saved. Clear this phone now?', message: `Clearing removes the ${n} record${n === 1 ? '' : 's'}, the audit trail and METHANE reports from this phone${cmdActive() ? ', and stops live sharing from it' : ''}. Your name, role and settings stay.${TRAINING ? '' : '\n\nType CLEAR to clear, or keep them for now.'}`, okLabel: 'Clear this phone', cancelLabel: 'Keep them on this phone', danger: true }, TRAINING ? {} : { requireText: 'CLEAR' }));
-        if (!clear) { showToast('Record saved. The patients are still on this phone.', { long: true }); return; }
+        if (!clear) { showToast('Record saved. The casualties are still on this phone.', { long: true }); return; }
         await wipeIncidentData('Finished and cleared', digest);
     }
     async function clearAllData() {
         commitDirtyFields('Reset');
-        const ok1 = await inAppConfirm({ title: 'Close / reset incident', message: 'This removes all patients from this device. First you must save a full incident archive (records + tamper-evident audit trail).', okLabel: 'Save archive and continue', danger: true });
+        const ok1 = await inAppConfirm({ title: 'Delete all casualties', message: 'This deletes all casualties from this phone. First you must save a full incident archive (records + tamper-evident audit trail).', okLabel: 'Save archive and continue', danger: true });
         if (!ok1) return;
         const digest = downloadArchive();
         const saved = await inAppConfirm({ title: 'Check the archive saved', message: `An archive file should now be saved — in Downloads, or wherever you chose in the share sheet (SHA-256 starts ${digest.slice(0, 16)}).\n\nOn some phones saving can fail silently. Only continue if you can see the file, or you have exported it another way.`, okLabel: 'I can see the saved archive', cancelLabel: 'Stop — keep data' });
         if (!saved) { showToast('Reset cancelled. Data kept.'); return; }
-        const ok2 = await inAppConfirm({ title: 'Final check', message: 'Type DELETE to remove all patients from this device.', okLabel: 'Remove all patients', danger: true, requireText: 'DELETE' });
+        const ok2 = await inAppConfirm({ title: 'Final check', message: 'Type DELETE to delete all casualties from this phone.', okLabel: 'Delete all casualties', danger: true, requireText: 'DELETE' });
         if (!ok2) { showToast('Reset cancelled. Data kept.'); return; }
         await wipeIncidentData('Incident closed', digest);
     }
@@ -6648,8 +6704,8 @@
         const unsent = (typeof CMD !== 'undefined' && cmdActive() && CMD.dirty && CMD.dirty.size) || 0;
         const unsentWarn = unsent ? `⚠ ${unsent} casualt${unsent === 1 ? 'y has' : 'ies have'} NOT reached the commander yet and will be lost.\n\n` : '';
         const ok = await inAppConfirm(real
-            ? { title: 'Clear everything and start again?', message: `${unsentWarn}Removes all ${n} patient record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nThe record is saved to a file first, so nothing is lost for the debrief. Type CLEAR to go ahead.`, okLabel: 'Save, then clear', danger: true, requireText: 'CLEAR' }
-            : { title: 'Clear everything and start again?', message: n ? `${unsentWarn}Removes all ${n} ${TRAINING ? 'practice ' : ''}patient record(s) from this phone and starts fresh. Your name, role and settings stay.` : 'Starts fresh on this phone. Your name, role and settings stay.', okLabel: 'Clear and restart', danger: true });
+            ? { title: 'Clear everything and start again?', message: `${unsentWarn}Removes all ${n} casualty record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nThe record is saved to a file first, so nothing is lost for the debrief. Type CLEAR to go ahead.`, okLabel: 'Save, then clear', danger: true, requireText: 'CLEAR' }
+            : { title: 'Clear everything and start again?', message: n ? `${unsentWarn}Removes all ${n} ${TRAINING ? 'practice ' : ''}casualty record(s) from this phone and starts fresh. Your name, role and settings stay.` : 'Starts fresh on this phone. Your name, role and settings stay.', okLabel: 'Clear and restart', danger: true });
         if (!ok) return;
         let digest = '';
         if (real) { digest = await saveArchiveAndCheck(); if (!digest) { showToast('Not cleared. Everything is still on this phone.', { long: true }); return; } }
@@ -6659,7 +6715,7 @@
     function openResetMenu() {
         const n = incidentLog.length;
         $('btn-clear-training').style.display = TRAINING ? '' : 'none';
-        $('btn-reset-patients').firstChild.textContent = n ? `🧹 Clear the ${n} ${TRAINING ? 'practice ' : ''}patient${n === 1 ? '' : 's'}` : '🧹 Clear the patients';
+        $('btn-reset-patients').firstChild.textContent = n ? `🧹 Clear the ${n} ${TRAINING ? 'practice ' : ''}casualt${n === 1 ? 'y' : 'ies'}` : '🧹 Clear the casualties';
         $('reset-modal').style.display = 'flex';
     }
     function closeResetMenu() { $('reset-modal').style.display = 'none'; }
@@ -6694,7 +6750,7 @@
     async function factoryReset() {
         try { commitDirtyFields('Reset'); } catch (e) {}
         const real = await realRecordCount();
-        const what = 'Everything goes: every patient (real and practice), your name, role and settings, and the app files stored on the phone. The app then opens as if newly installed. It needs signal once to load again.';
+        const what = 'Everything goes: every casualty (real and practice), your name, role and settings, and the app files stored on the phone. The app then opens as if newly installed. It needs signal once to load again.';
         const ok = await inAppConfirm(real === 0
             ? { title: 'Reset everything?', message: what + '\n\nThere are no real patient records on this phone.', okLabel: 'Reset everything', danger: true }
             : { title: 'Reset everything?', message: what + '\n\n' + (real > 0 ? `This phone holds ${real} real patient record${real === 1 ? '' : 's'}. ${TRAINING ? 'If they are from a real incident, turn training mode off and save them first.' : 'They are saved to a file first.'}` : 'This phone may hold real patient records.') + ' Type RESET to go ahead.', okLabel: 'Reset everything', danger: true, requireText: 'RESET' });
@@ -6731,7 +6787,7 @@
     }
     function autoFillCasualties() {
         const c = categoryCounts(liveRecords());
-        $('m-num').value = `Total: ${liveRecords().length} (P1 ${c.P1.total}, P2 ${c.P2.total}, P3 ${c.P3.total}, Not Breathing ${c.NOT_BREATHING.total}, Dead ${c.DEAD.total}${c.P1_HOLD.total ? ', P1 Hold ' + c.P1_HOLD.total : ''}) as at ${fmtTime(Date.now())} on this device`;
+        $('m-num').value = `Total: ${liveRecords().length} (P1 ${c.P1.total}, P2 ${c.P2.total}, P3 ${c.P3.total}, Not Breathing ${c.NOT_BREATHING.total}, Dead ${c.DEAD.total}${c.P1_HOLD.total ? ', P1 Hold ' + c.P1_HOLD.total : ''}) as at ${fmtTime(Date.now())} on this phone`;
     }
     // ---------- Rough count before triage ----------
     let _tallyLast = [];
@@ -6815,10 +6871,12 @@
         renderMap(opts);
         setTimeout(() => { if (patientMap) { patientMap.invalidateSize(); if (opts.fit !== false) fitMap(opts); } }, 120);
     }
+    // The category as text as well as colour, so a pin can be read without colour vision.
+    const PIN_LETTER = { P1: 'P1', P2: 'P2', P3: 'P3', NOT_BREATHING: 'NB', DEAD: 'D', P1_HOLD: 'H' };
     function markerIcon(p) {
         const info = MITTLib.CATEGORY_INFO[p.category] || { colour: '#005EB8', text: '#fff' };
         const tail = String(p.id || '').replace(/^.*-/, '').slice(-4) || '•';
-        return L.divIcon({ html: `<div class="mk${p.tool === 'TST' ? ' mk-tst' : ''}${p.evacuated ? ' mk-evac' : ''}" style="background:${info.colour};color:${info.text};">${escapeHTML(tail)}</div>`, className: 'mk-wrap', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -14] });
+        return L.divIcon({ html: `<div class="mk${p.tool === 'TST' ? ' mk-tst' : ''}${p.evacuated ? ' mk-evac' : ''}" style="background:${info.colour};color:${info.text};"><b>${PIN_LETTER[p.category] || '•'}</b><small>${escapeHTML(tail)}</small></div>`, className: 'mk-wrap', iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -14] });
     }
     // A bubble of grouped casualties takes the colour of its most urgent casualty (P1, Not Breathing, P1 Hold, P2, P3,
     // Dead) and shows how many of each, as on the commander screen (v0.19.12 check: the phone's bubbles were still
@@ -6827,7 +6885,7 @@
         const ms = cl.getAllChildMarkers();
         const s = MITTLib.clusterSummary(ms.map(m => ({ category: m.options.cat || '', evacuated: !!m.options.evac })));
         const info = MITTLib.CATEGORY_INFO[s.top] || { colour: '#4C6272', text: '#fff' };
-        const chips = s.counts.map(x => { const i = MITTLib.CATEGORY_INFO[x.category]; return `<i style="background:${i.colour};color:${i.text}">${x.n}</i>`; }).join('');
+        const chips = s.counts.map(x => { const i = MITTLib.CATEGORY_INFO[x.category]; return `<i style="background:${i.colour};color:${i.text}">${PIN_LETTER[x.category]}: ${x.n}</i>`; }).join('');
         const label = s.counts.map(x => `${x.n} ${MITTLib.CATEGORY_INFO[x.category].short}`).join(', ');
         return L.divIcon({ html: `<div class="cl${s.onScene ? '' : ' cl-evac'}" style="background:${info.colour};color:${info.text}" aria-label="${escapeHTML(ms.length + ' casualties: ' + label)}"><b>${ms.length}</b><span class="cl-cats">${chips}</span></div>`, className: 'mk-wrap cl-wrap', iconSize: [0, 0] });
     }
@@ -6896,7 +6954,9 @@
         }
         const bounds = pts.map(p => [p.lat, p.lng]);
         if (cachedCcsLocation && cachedCcsLocation.lat) bounds.push([parseFloat(cachedCcsLocation.lat), parseFloat(cachedCcsLocation.lng)]);
-        if (currentPosition && currentPosition.lat && bounds.length) bounds.push([Number(currentPosition.lat), Number(currentPosition.lng)]);
+        // This phone's own position is only framed when it is near the casualties: from further away it squashes them into one blob.
+        const me = currentPosition && currentPosition.lat ? { lat: Number(currentPosition.lat), lng: Number(currentPosition.lng) } : null;
+        if (me && !demoMode() && bounds.some(b => MITTLib.distanceMeters(me, { lat: b[0], lng: b[1] }) < 2000)) bounds.push([Number(currentPosition.lat), Number(currentPosition.lng)]);
         if (bounds.length > 1) patientMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
         else if (bounds.length === 1) patientMap.setView(bounds[0], 18);
         else if (currentPosition && currentPosition.lat) patientMap.setView([Number(currentPosition.lat), Number(currentPosition.lng)], 16);
@@ -6926,7 +6986,7 @@
         pts.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
         MITTLib.CATEGORIES.forEach(c => { if (counts[c]) box.appendChild(el('span', { className: 'cat-chip cat-bg-' + c, text: `${catShort(c)} ${counts[c]}` })); });
         const without = records.length - pts.length;
-        box.appendChild(el('span', { className: 'map-legend-note', text: pts.length ? `${pts.length} on the map${without ? ` • ${without} without a position` : ''}` : (records.length ? `${records.length} patient(s), none with a position yet` : 'No patients yet') }));
+        box.appendChild(el('span', { className: 'map-legend-note', text: pts.length ? `${pts.length} on the map${without ? ` • ${without} without a position` : ''}` : (records.length ? `${nCasualties(records.length)}, none with a position yet` : 'No casualties yet') }));
     }
     function bearingText(from, to) {
         const φ1 = Number(from.lat) * Math.PI / 180, φ2 = Number(to.lat) * Math.PI / 180, Δλ = (Number(to.lng) - Number(from.lng)) * Math.PI / 180;
@@ -6954,7 +7014,7 @@
             ]);
             box.appendChild(row);
         });
-        if (!pts.length) box.appendChild(el('p', { className: 'location-mini', text: 'Patients get a position automatically when triage finishes (if the phone has one). Open a patient → Location to use your position, copy the last patient\'s, or pin them on the map.' }));
+        if (!pts.length) box.appendChild(el('p', { className: 'location-mini', text: 'Casualties get a position automatically when triage finishes (if the phone has one). Open a casualty → Location to use your position, copy the last casualty\'s, or pin them on the map.' }));
     }
     function focusMapOn(uid) {
         if (!patientMap) return;
@@ -6974,7 +7034,7 @@
         if (uid !== 'CCS' && indexByUid(uid) === -1) return;
         _mapPin = { uid };
         if (patientMap) patientMap.closePopup();
-        const id = uid === 'CCS' ? 'the casualty clearing station' : `patient ${incidentLog[indexByUid(uid)].id}`;
+        const id = uid === 'CCS' ? 'the casualty clearing station' : `casualty ${incidentLog[indexByUid(uid)].id}`;
         setMapPinBanner(`Tap the map exactly where ${id} is.`);
         $('patient-map').classList.add('pinning');
         if (!$('map-screen').classList.contains('active')) showMap();
@@ -7016,7 +7076,7 @@
     let _mapsChooserPoints = [];
     function openMapsChooserAll() {
         const pts = mapPointsFor(mapRecords());
-        if (!pts.length) { showToast('No patients with a position to open.'); return; }
+        if (!pts.length) { showToast('No casualties with a position to open.'); return; }
         openMapsChooser(pts, `${pts.length} casualt${pts.length === 1 ? 'y' : 'ies'}${_mapFilter === 'onscene' ? ' on scene' : ''}`);
     }
     function openMapsChooser(points, title) {
@@ -7109,7 +7169,7 @@
         $('set-tool-mode').value = toolMode;
         $('set-id-mode').value = idMode;
         $('set-tool-mode-row').style.display = userRole === 'HCP' ? '' : 'none';
-        setText('set-you-sum', `${triagerName || 'no name'} · ${userRole === 'HCP' ? clinicalRoleLabel() : userRole === 'NON_HCP' ? 'Non-clinical' : 'no role'}`);
+        setText('set-you-sum', `${triagerName || 'no name'} · ${userRole === 'HCP' ? clinicalRoleLabel() : userRole === 'NON_HCP' ? 'Not medical' : 'no role'}`);
         setText('device-info', `Device code ${deviceId} • ID prefix ${idPrefix()} • storage: ${storageMode} • app v${APP_VERSION} (${APP_BUILD})`);
         $('modes-modal').style.display = 'flex';
     }
@@ -7131,7 +7191,7 @@
     }
     async function clearTrainingData() {
         if (!TRAINING) return;
-        const ok = await inAppConfirm({ title: 'Delete all training data?', message: 'Removes every practice patient and the practice log from this phone. Real records are not affected.', okLabel: 'Delete training data', danger: true });
+        const ok = await inAppConfirm({ title: 'Delete all training data?', message: 'Removes every practice casualty and the practice log from this phone. Real records are not affected.', okLabel: 'Delete training data', danger: true });
         if (!ok) return;
         try { if (db) db.close(); } catch (e) {}
         db = null; dbReady = false; // nothing may be saved back while deleting
@@ -7186,6 +7246,13 @@
         if (!e) return;
         e.className = 'offline-status ' + state;
         e.textContent = text;
+        $('offline-card').style.display = state === 'none' ? 'block' : 'none';
+    }
+    function explainOffline() {
+        const e = $('offline-status');
+        if (e.classList.contains('ready')) inAppConfirm({ title: 'Ready offline', message: 'This phone has stored the app. It opens and works without signal.', okLabel: 'OK', alertOnly: true });
+        else if (e.classList.contains('pending')) inAppConfirm({ title: 'Not ready yet', message: 'This phone is still storing the app. Stay connected until it says "Ready offline".', okLabel: 'OK', alertOnly: true });
+        else inAppConfirm({ title: 'Not saved for offline', message: 'This phone has not stored the app, so it will not open without signal.\n\nStay connected, then open it again in Chrome or Safari, not in a private tab.', okLabel: 'OK', alertOnly: true });
     }
     function checkOfflineReady() {
         if (!('serviceWorker' in navigator) || !('caches' in window)) { setOfflineStatus('none', '⚠ No offline support'); return; }
@@ -7285,7 +7352,7 @@
         const step = pct <= 10 ? 10 : pct <= 20 ? 20 : 0;
         if (step && BAT.warned !== step) {
             BAT.warned = step;
-            showToast(step === 10 ? `Battery ${pct}%: plug in now or hand your patients to a charged phone (Home → More → Send patients).` : `Battery ${pct}%. Plug in when you can; records are safe on this phone.`, { alert: step === 10, long: true });
+            showToast(step === 10 ? `Battery ${pct}%: plug in now or hand your casualties to a charged phone (Home → ⇄ Hand over).` : `Battery ${pct}%. Plug in when you can; records are safe on this phone.`, { alert: step === 10, long: true });
             logAudit('BATTERY_LOW', '-', `Battery ${pct}%`, Date.now());
         }
     }
@@ -7341,7 +7408,7 @@
         const otherCodes = Array.from(new Set(older.map(r => r.incidentCode).filter(c => c && c !== targetIncidentCode)));
         const send = await inAppConfirm({
             title: `Send the ${older.length} casualt${older.length === 1 ? 'y' : 'ies'} already on this phone?`,
-            message: `This phone already holds ${older.length} casualt${older.length === 1 ? 'y' : 'ies'} (the earliest triaged ${fmtDateTime(first)}${otherCodes.length ? `; marked with incident ${otherCodes.join(', ')}` : ''}${older.some(r => MITTLib.isDemoRecord(r)) ? '; including made-up demo patients' : ''}).\n\nOnly send them if they are part of this incident. Casualties you record from now on are always sent.`,
+            message: `This phone already holds ${older.length} casualt${older.length === 1 ? 'y' : 'ies'} (the earliest triaged ${fmtDateTime(first)}${otherCodes.length ? `; marked with incident ${otherCodes.join(', ')}` : ''}${older.some(r => MITTLib.isDemoRecord(r)) ? '; including made-up demo casualties' : ''}).\n\nOnly send them if they are part of this incident. Casualties you record from now on are always sent.`,
             okLabel: 'Yes, they are part of this incident', cancelLabel: 'No, only new casualties'
         });
         logAudit('COMMANDER_OLDER_RECORDS', '-', `${older.length} casualt${older.length === 1 ? 'y' : 'ies'} already on this phone ${send ? 'sent' : 'NOT sent'} to the incident`, Date.now(), { uids: older.map(r => r.uid) });
@@ -7748,7 +7815,7 @@
         // Not on top of the time-of-death box (v0.19.9 stress test): asked once that is answered.
         while ($('tod-modal').style.display === 'flex') await new Promise(r => setTimeout(r, 1000));
         if (ls('mit_share_pos_asked') === '1' || !cmdActive()) return;
-        const ok = await inAppConfirm({ title: 'Share your position with the commander?', message: `Your phone's position (not your patients') would go with each report, about once a minute, so the commander can see where each triager is on their map.\n\nOnly people with this incident's code and PIN can see it, and it is deleted with the incident. You can turn it on or off at any time in ⚙ Settings → Incident.`, okLabel: 'Share my position', cancelLabel: 'Not now' });
+        const ok = await inAppConfirm({ title: 'Share your position with the commander?', message: `Your phone's position (not your casualties') would go with each report, about once a minute, so the commander can see where each triager is on their map.\n\nOnly people with this incident's code and PIN can see it, and it is deleted with the incident. You can turn it on or off at any time in ⚙ Settings → Incident.`, okLabel: 'Share my position', cancelLabel: 'Not now' });
         setPosShare(!!ok, ok ? 'asked when linking' : 'declined when linking');
     }
     // The latest fix, whatever its age (the commander screen shows how old it is). null tells the server to forget it.
@@ -7977,7 +8044,7 @@
         // Only practice patients someone typed in themselves are worth a question; demo casualties reload fresh.
         const others = incidentLog.filter(r => !MITTLib.isDemoRecord(r)).length;
         if (others) {
-            const ok = await inAppConfirm({ title: 'Replace your practice patients?', message: `The demo replaces the ${incidentLog.length} practice record(s) on this phone. Real records are not affected.`, okLabel: 'Load the demo', danger: true });
+            const ok = await inAppConfirm({ title: 'Replace your practice casualties?', message: `The demo replaces the ${incidentLog.length} practice record(s) on this phone. Real records are not affected.`, okLabel: 'Load the demo', danger: true });
             if (!ok) return;
         }
         loadDemo(mode);
@@ -8075,7 +8142,7 @@
         const order = { P1: 0, P2: 1, P3: 2 };
         const list = incidentLog.map((r, i) => ({ r, i })).filter(x => !x.r.evacuated && x.r.category in order && x.r.handoverState !== 'accepted')
             .sort((a, b) => order[a.r.category] - order[b.r.category]);
-        if (!list.length) { showToast('No patient on this phone is waiting for handover.', { long: true }); return; }
+        if (!list.length) { showToast('No casualty on this phone is waiting for handover.', { long: true }); return; }
         editEntry(list[0].i);
         generatePatientQR();
     }
@@ -8111,21 +8178,21 @@
         { g: 'Triage and care' },
         { id: 'tst', t: '⏱ TST triage', d: 'The TST questions; the new casualty joins the demo', go: () => initiateTriage('TST') },
         { id: 'mitt', t: '🩺 MITT triage', d: 'The clinicians\' tool, with breathing and pulse rates', when: () => userRole === 'HCP', go: () => initiateTriage('MITT') },
-        { id: 'patient', t: '🩸 A P1 patient', d: 'Tourniquet time, treatment, details, ATMIST handover', go: () => { const i = incidentLog.findIndex(r => r.uid === 'demo0007kestrel'); if (i > -1) editEntry(i); else demoWithPatient(); } },
+        { id: 'patient', t: '🩸 A P1 casualty', d: 'Tourniquet time, treatment, details, ATMIST handover', go: () => { const i = incidentLog.findIndex(r => r.uid === 'demo0007kestrel'); if (i > -1) editEntry(i); else demoWithPatient(); } },
         { id: 'body', t: '🧍 Body map', d: 'Mark where the injuries are on the body map', go: () => demoWithPatient(() => openBodyMap()) },
         { id: 'reassess', t: '⏰ Reassess', d: 'Improved, unchanged or worsened; the timer restarts', go: () => demoWithPatient(() => openReassessModal()) },
         { id: 'timeline', t: '🕒 Timeline', d: 'Everything recorded for one casualty, in order', go: () => demoWithPatient((e) => openTimelineFor(e)) },
         { id: 'evac', t: '🚑 To hospital', d: 'Mark a casualty evacuated and pick the hospital', go: () => demoWithPatient(() => toggleEvac(), r => r.category === 'P2' || r.category === 'P3') },
         { g: 'The whole incident' },
-        { id: 'log', t: '📋 Patient log', d: 'Every casualty, newest first, overdue checks flagged', go: () => { $('log-filter').value = ''; showLog(); } },
+        { id: 'log', t: '📋 Casualty log', d: 'Every casualty, newest first, overdue checks flagged', go: () => { $('log-filter').value = ''; showLog(); } },
         { id: 'map', t: '🗺 Map', d: 'Where each casualty is, and the casualty clearing station', go: () => showMap() },
         { id: 'methane', t: '📣 METHANE', d: 'Declare or update the major incident', go: () => showMethane() },
         { id: 'exports', t: '🗂 Exports', d: 'Archive, CSV and the audit trail for the debrief', go: () => { $('log-filter').value = ''; showLog(); const x = $('log-exports'); x.open = true; setTimeout(() => { try { x.scrollIntoView({ block: 'start' }); } catch (e) {} }, 60); } },
         { id: 'commander', t: '🎖 Commander', d: 'Every phone on one screen. "Back to the phone demo" returns here with the demo as you left it', go: () => { commitDirtyFields('Demo: commander screen'); location.href = 'commander.html#DEMO/BACK'; } },
-        { g: 'Passing patients on' },
+        { g: 'Passing casualties on' },
         { id: 'receive', t: '📥 Receive', d: 'A casualty arrives from another phone: check, accept, show your code', go: () => demoReceive() },
         { id: 'handover', t: '📤 Hand over', d: 'Show the handover QR, then "the receiver scanned it"', go: () => demoHandover() },
-        { id: 'handall', t: '⇄ Hand over all', d: 'Every patient, or the ones you pick, in one QR for the next phone', go: () => openAllPatientsTransfer() },
+        { id: 'handall', t: '⇄ Hand over all', d: 'Every casualty, or the ones you pick, in one QR for the next phone', go: () => openAllPatientsTransfer() },
         { id: 'link', t: '☁ Join (practice)', d: 'The Join screen with a made-up commander: name, job, Join. Nothing is sent', when: () => !cmdActive(), go: () => openJoin({ c: DEMO_JOIN.c, p: DEMO_JOIN.p }) },
         { g: 'This phone' },
         { id: 'night', t: '☾ Night mode', d: 'Dark screen, on or off', go: () => { toggleNightMode(); showToast(document.body.classList.contains('night-mode') ? 'Night mode is on. Tap it again in the demo guide to turn it off.' : 'Night mode is off.', { long: true }); } },
@@ -8134,10 +8201,10 @@
     // v0.26.0: the five-step tour. One orange bar at the bottom says what to show and what to say; Next does it.
     const DEMO_JOIN = { c: 'DEMO24', p: '000000' };
     const DEMO_STORY = [
-        { t: 'Triage', say: 'Answer what you see. The app gives the priority.', go: () => demoGo('triage') },
-        { t: 'A P1 patient', say: 'Treatment, tourniquet time and details on one screen.', go: () => demoGo('patient') },
+        { t: 'Triage', say: 'Answer what you see. The app gives the priority.', go: () => demoGo('tst') },
+        { t: 'A P1 casualty', say: 'Treatment, tourniquet time and details on one screen.', go: () => demoGo('patient') },
         { t: 'Hand over', say: 'The next phone scans this. Tap the orange button to confirm.', go: () => demoGo('handover') },
-        { t: 'The map', say: 'Where each casualty is. Home has the full patient log.', go: () => demoGo('map') },
+        { t: 'The map', say: 'Where each casualty is. Home has the full log.', go: () => demoGo('map') },
         { t: 'Commander', say: 'Every phone on one screen.', go: () => demoGo('commander') }
     ];
     function demoStoryStep() { const n = parseInt(ls('mit_demo_step') || '0', 10); return n > 0 && n <= DEMO_STORY.length ? n : 0; }
@@ -8253,7 +8320,7 @@
         const mode = SIM ? 'sim' + SIM : TRAINING ? 'training' : 'live';
         const others = new Set();
         const ch = new BroadcastChannel('mitt-instances');
-        const show = () => setStorageBanner(others.size ? 'Major Incident Triage is open in another tab or window on this phone. Close the other copy now — two copies can overwrite each other\'s patients.' : '', 'other-copy');
+        const show = () => setStorageBanner(others.size ? 'Major Incident Triage is open in another tab or window on this phone. Close the other copy now — two copies can overwrite each other\'s casualties.' : '', 'other-copy');
         ch.onmessage = (ev) => {
             const m = ev.data || {};
             if (m.from === me || (m.mode || 'live') !== mode) return;

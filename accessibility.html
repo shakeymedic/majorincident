@@ -20,7 +20,7 @@
 <main>
     <p><a href="index.html">← Back to the app</a></p>
     <h1>Accessibility statement — Major Incident Triage</h1>
-    <p class="updated">Prepared 21 October 2026 for version 0.17.6. Review it whenever the screens change.</p>
+    <p class="updated">Updated 23 December 2026, after version 0.28.0. Review it whenever the screens change.</p>
 
     <h2>Who this covers</h2>
     <p>This statement covers the Major Incident Triage app (the phone screens), the incident commander screen (commander.html) and the quick reference card. It is published by West Midlands Evidence Based Emergency Medicine Ltd (trading as EM Evidence).</p>
@@ -30,29 +30,31 @@
 
     <h2>What we have done</h2>
     <ul>
-        <li>The triage answers (YES and NO) and the main actions are real buttons with text labels; categories are named in words as well as shown in colour.</li>
+        <li>The triage answers (YES and NO) and the main actions are real buttons with text labels; categories are named in words as well as shown in colour, including on the phone's map pins (P1, P2, P3, NB for Not Breathing, D for Dead, H for P1 Hold).</li>
         <li>Tappable rows, cards and the patient ID can also be used with a keyboard or switch control (Enter or Space).</li>
-        <li>When a dialog opens, focus moves into it, and it goes back to where it was when the dialog closes. Escape closes the top dialog.</li>
-        <li>Important changes (saved, errors, new alerts) are announced to screen readers through live regions.</li>
-        <li>The page can be zoomed. Settings has a night mode (dark screen) and a gloves mode (bigger buttons and stronger outlines).</li>
+        <li>When a dialog opens on the phone screens, focus moves into it, the Tab key stays inside it, and focus goes back to where it was when the dialog closes. Escape closes the top dialog or the More panel.</li>
+        <li>The questions, the triage result, errors and new alerts are announced to screen readers through live regions.</li>
+        <li>The page can be zoomed. Settings has a night mode (dark screen) and a gloves mode (bigger main buttons and stronger outlines), a one-hand mode (a bar at the bottom) and a simple mode (START TRIAGE only).</li>
     </ul>
 
     <h2>Known problems</h2>
     <ul>
         <li>The app has not yet been tested end to end with a screen reader (VoiceOver on iPhone or TalkBack on Android).</li>
         <li>The maps (on the phone and the commander screen) cannot be used without sight. The casualty list and the "where casualties are" summary give the same information as text.</li>
-        <li>Scanning a QR code or tag needs the camera and some sight. Codes can be typed or pasted instead, and patients can be handed over with a transfer file.</li>
+        <li>Scanning a QR code or tag needs the camera and some sight. Codes can be typed or pasted instead, and casualties can be handed over with a transfer file.</li>
         <li>Marking injuries on the body map needs a tap or click on the picture; there is no keyboard way to place a mark yet. Injuries can be written in the notes instead.</li>
         <li>The commander wall display is designed to be read from across a room and is not meant to be operated with a keyboard.</li>
         <li>The 🆘 call-for-help button in the top bar is held for 2 seconds with a finger or mouse. With a keyboard, Enter or Space on the button opens a confirmation instead of a hold. Switch access users who cannot hold a press should use the keyboard route.</li>
-        <li>Colour contrast has been checked by eye but not measured on every screen.</li>
+        <li>Colour contrast has been measured on the main phone screens in day and night mode (home, questions, result, casualty log, map and settings), not on every screen.</li>
+        <li>In gloves mode some small controls (the pills in the top bar, the casualty number) do not get bigger.</li>
+        <li>With very large text (200%) the YES and NO buttons stay on screen, but other screens need a lot of scrolling and a long question can be partly behind the answer buttons.</li>
     </ul>
 
     <h2>Tell us about a problem</h2>
     <p>If something in the app does not work for you, or you need information in another format, email <a href="mailto:hello@emevidence.org">hello@emevidence.org</a>. Say which screen you were on and what device you were using. We aim to reply within 10 working days.</p>
 
     <h2>How this statement was prepared</h2>
-    <p>It was written from a review of the app's code and a manual check in a desktop browser on 21 October 2026. It has not been checked by an independent auditor.</p>
+    <p>It was written from a review of the app's code and checks in a desktop browser on 21 October and 23 December 2026, not on a phone. It has not been checked by an independent auditor.</p>
 </main>
 </body>
 </html>
