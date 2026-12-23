@@ -90,8 +90,8 @@
         var b = Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return x.offsetParent && re.test(x.innerText); })[0];
         if (!b) return false;
         b.click();
-        // The app ignores a second tap within about half a second (so a double tap cannot answer twice): never faster.
-        await W(Math.max(700, Math.round(900 / L.speed)));
+        // The app ignores a second tap within 0.8 s (so a double tap cannot answer twice): never faster.
+        await W(Math.max(900, Math.round(900 / L.speed)));
         return true;
     }
     async function playOne(c) {

@@ -159,7 +159,7 @@ async function test(name, fn) {
         assert.strictEqual(await A.isVisible('#btn-under2'), true);
         await A.evaluate(() => handleAnswer(false));
         assert.strictEqual(await A.isVisible('#btn-under2'), false, 'only on Walking?');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => stepBack());
         assert.strictEqual(await A.isVisible('#btn-under2'), true);
         const before = await A.evaluate(() => incidentLog.length);
@@ -169,7 +169,7 @@ async function test(name, fn) {
         assert.match(await A.textContent('#question-text'), /Severe bleeding/);
         assert.match(await A.textContent('#clinical-instruction-box'), /P1 whatever the answer/);
         assert.strictEqual(await A.evaluate(() => incidentLog.length), before, 'nothing saved yet');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => handleAnswer(false));
         const e = await A.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.strictEqual(e.category, 'P1');
@@ -178,8 +178,9 @@ async function test(name, fn) {
         assert.match(e.action, /recovery position/);
         // Severe bleeding in a child under 2: P1, bleeding recorded, follow-on care on the result.
         await A.evaluate(() => { resetToHome(); initiateTriage('TST'); });
+        await A.waitForTimeout(850);   // v0.28.0: a question screen that has just appeared ignores taps for 0.8 s
         await A.click('#btn-under2');
-        await A.waitForTimeout(450);
+        await A.waitForTimeout(850);
         await A.evaluate(() => handleAnswer(true));
         const b = await A.evaluate(() => incidentLog[incidentLog.length - 1]);
         assert.strictEqual(b.category, 'P1');
@@ -2012,7 +2013,7 @@ async function test(name, fn) {
         assert.strictEqual(e.c, 'P2'); assert.match(e.a, /HR 140\/min \(answer kept against this reading\)/);
         // A second tap on YES lands on "Next casualty" but is ignored in the first 0.8 s
         await F.evaluate(() => resetToHome());
-        await F.click('#btn-start-triage'); await F.waitForTimeout(500);
+        await F.click('#btn-start-triage'); await F.waitForTimeout(900);
         const box = await F.locator('button.btn-yes:visible').first().boundingBox();
         await F.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
         await F.waitForTimeout(450);
