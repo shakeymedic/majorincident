@@ -2921,7 +2921,8 @@ async function test(name, fn) {
         await setup(G, 'Tag', 'NON_HCP');
         await triage(G, 'TST', [false, true]);                // P1 severe bleeding
         await G.waitForSelector('#result-screen.active');
-        assert.match(await G.textContent('#rs-tag'), /matching colour tag/);
+        assert.match(await G.textContent('#rs-tag'), /matching colour tag on the casualty and write \d{3} on it/);
+        assert.ok((await G.evaluate(() => currentEntry().id)).endsWith((await G.textContent('#rs-tag')).match(/write (\d+)/)[1]));
         assert.ok(await G.isVisible('#rs-tag'));
         const gap = await G.evaluate(() => document.querySelector('.btn-next').getBoundingClientRect().top - document.getElementById('btn-change-answer').getBoundingClientRect().bottom);
         assert.ok(gap >= 16, 'gap ' + gap);

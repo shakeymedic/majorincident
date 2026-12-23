@@ -4267,6 +4267,9 @@
         // The latest triage time; after a re-triage the first one follows in brackets.
         const firstAt = entry.createdAt || entry.timestamp, lastAt = entry.timestamp || firstAt;
         setText('reassess-head', `${userRole === 'HCP' && entry.tool ? entry.tool + ' • ' : ''}${fmtTime(lastAt)}${firstAt && lastAt && fmtTime(firstAt) !== fmtTime(lastAt) ? ` (first ${fmtTime(firstAt)})` : ''}`);
+        // The number links the paper tag to this record (Jake, 23 Dec 2026). A typed or scanned ID is already on the tag.
+        const autoNo = /-(?:TST|MITT)-(\d+)$/.exec(entry.id || '');
+        setText('rs-tag', `🏷 Put the matching colour tag on the casualty${autoNo && !entry.cardNo ? ` and write ${autoNo[1]} on it` : ''}.`);
         renderResultAlerts(entry);
         $('btn-change-answer').style.display = (lastTriagePath && lastTriagePath.uid === entry.uid && lastTriagePath.path.length) ? 'block' : 'none';
         refreshCurrentPatientLocationStatus();
