@@ -1777,7 +1777,7 @@ async function test(name, fn) {
         // 🏠 half-way through a triage asks first and logs the cancel
         await N.evaluate(() => { initiateTriage('TST'); handleAnswer(false); homeButton(); });
         await N.waitForSelector('#confirm-modal', { state: 'visible', timeout: 5000 });
-        assert.match(await N.textContent('#confirm-title'), /Cancel this assessment/);
+        assert.match(await N.textContent('#confirm-title'), /Stop this triage/);
         await N.click('#confirm-ok');
         assert.ok(await N.evaluate(() => auditLog.some(a => a.action === 'TRIAGE_CANCELLED')));
         await N._ctx.close();
@@ -2961,6 +2961,60 @@ async function test(name, fn) {
         assert.strictEqual(await G.evaluate(() => incidentLog.length), 2);
         await G._ctx.close();
     });
+    await test('committee B: YES is left of NO, "Next casualty" is pinned and nothing is under the answer bar, on every size and mode', async () => {
+        const G = await device('SizesB');
+        await setup(G, 'SizesB');
+        const box = sel => G.evaluate(x => { const e = document.querySelector(x), r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, h: r.height }; }, sel);
+        for (const [w, h] of [[320, 568], [360, 640], [360, 740], [390, 844], [412, 915], [768, 1024]]) {
+            await G.setViewportSize({ width: w, height: h });
+            for (const mode of ['', 'gloved', 'panic']) {
+                const at = `${w}x${h} ${mode}`;
+                await G.evaluate(m => { document.body.classList.remove('gloved', 'panic'); if (m) document.body.classList.add(m); initiateTriage('TST'); }, mode);
+                const y = await box('.btn-yes'), n = await box('.btn-no'), bar = await box('#q-answer-bar');
+                assert.ok(n.r <= w && y.r < n.l && Math.abs(y.t - n.t) < 1, 'YES left of NO at ' + at);
+                assert.ok(y.h >= 64, 'height at ' + at);
+                await G.evaluate(() => { document.querySelector('main').scrollTop = 99999; window.scrollTo(0, 99999); });
+                const u = await box('#btn-under2');
+                assert.ok(bar.t - u.b >= 16, `under-2 button clear of the answers at ${at}: ${bar.t - u.b}`);
+                for (const role of ['NON_HCP', 'HCP']) {
+                    // Not Breathing has the longest result.
+                    await G.evaluate(r => { userRole = r; initiateTriage('TST'); handleAnswer(false); handleAnswer(false); handleAnswer(false); handleAnswer(false); }, role);
+                    await G.waitForSelector('#result-screen.active');
+                    assert.strictEqual(await G.evaluate(() => currentEntry().category), 'NOT_BREATHING');
+                    const x = await box('.btn-next'), tag = await box('#result-tag');
+                    assert.ok(x.t > 0 && x.b <= h && x.h >= 64, `Next casualty in view at ${at}`);
+                    assert.ok(tag.t >= 0 && tag.t < x.t - 60, `category in view at ${at}`);
+                }
+            }
+        }
+        await G._ctx.close();
+    });
+    await test('committee B: child under 2 has its own banner; other casualties due a check are shown; a rate that cannot be right is refused', async () => {
+        const G = await device('BannerB', { viewport: { width: 320, height: 568 } });
+        await setup(G, 'BannerB');
+        await G.evaluate(() => { initiateTriage('TST'); handleAnswer(MITTLib.TST_UNDER2); });
+        assert.match(await G.textContent('#q-context'), /CHILD UNDER 2: this will be P1/);
+        await G.evaluate(() => stepBack());
+        assert.strictEqual(await G.isVisible('#q-context'), false);
+        assert.strictEqual(await G.isVisible('#q-due'), false);
+        await G.evaluate(() => { handleAnswer(false); handleAnswer(true); incidentLog[0].timestamp -= 20 * 60000; incidentLog[0].lastReassessed = null; initiateTriage('MITT'); });
+        assert.match(await G.textContent('#q-due'), /1 other due a check/);
+        await G.evaluate(() => { while (document.getElementById('question-screen').dataset.stepId !== 'rr') handleAnswer(MITTLib.mittNext(document.getElementById('question-screen').dataset.stepId, false).type === 'next' ? false : true); });
+        const clear = await G.evaluate(() => document.getElementById('q-answer-bar').getBoundingClientRect().top - document.getElementById('q-count-input').getBoundingClientRect().bottom);
+        assert.ok(clear >= 0, 'the number box is above the answers: ' + clear);
+        await G.fill('#q-count-input', '301');
+        assert.match(await G.textContent('#q-count-result'), /Check the number: 301 is not a likely breathing rate/);
+        assert.strictEqual(await G.evaluate(() => measuredVals.rr), undefined);
+        await G.fill('#q-count-input', '18');
+        assert.match(await G.textContent('#q-count-result'), /RR 18\/min: suggests YES/);
+        await G.evaluate(() => { confirmCancelCase(); });
+        await G.waitForSelector('#confirm-modal', { state: 'visible' });
+        const order = await G.evaluate(() => document.getElementById('confirm-ok').getBoundingClientRect().top - document.getElementById('confirm-cancel').getBoundingClientRect().bottom);
+        assert.ok(order >= 0, '"Keep going" is on top');
+        await G.click('#confirm-cancel');
+        assert.ok(await G.isVisible('#question-screen'));
+        await G._ctx.close();
+    });
     await test('v0.28.0: two NO taps 0.45 s apart answer one question, not two', async () => {
         const G = await device('Guard 2');
         await setup(G, 'Guard');
@@ -2983,7 +3037,8 @@ async function test(name, fn) {
         await setup(G, 'Tag', 'NON_HCP');
         await triage(G, 'TST', [false, true]);                // P1 severe bleeding
         await G.waitForSelector('#result-screen.active');
-        assert.match(await G.textContent('#rs-tag'), /matching colour tag/);
+        assert.match(await G.textContent('#rs-tag'), /matching colour tag on the casualty and write \d{3} on it/);
+        assert.ok((await G.evaluate(() => currentEntry().id)).endsWith((await G.textContent('#rs-tag')).match(/write (\d+)/)[1]));
         assert.ok(await G.isVisible('#rs-tag'));
         const gap = await G.evaluate(() => document.querySelector('.btn-next').getBoundingClientRect().top - document.getElementById('btn-change-answer').getBoundingClientRect().bottom);
         assert.ok(gap >= 16, 'gap ' + gap);

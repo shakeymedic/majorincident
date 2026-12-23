@@ -752,9 +752,9 @@
 
     /* ---- v0.8.0 safety review additions ---- */
     .title-short { display: none; }
-    @media (max-width: 420px) { .title-full { display: none; } .title-short { display: inline; } header { flex-wrap: nowrap; } .header-controls { flex-wrap: nowrap; gap: 5px; } }
+    @media (max-width: 420px) { .title-full { display: none; } .title-short { display: inline; } header { flex-wrap: nowrap; } .header-controls { flex-wrap: nowrap; gap: 8px; } }
     /* Tap targets: at least 44x44 px everywhere (gloves, stress, moving vehicles) */
-    .icon-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .icon-btn { min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
     .btn.injury-btn, .btn.demo-btn { min-height: 44px; }
     #bodymap-form .btn { min-height: 44px; }
     details.rs-prompts > summary { padding: 10px 0; min-height: 44px; display: flex; align-items: center; }
@@ -882,10 +882,10 @@
         border-top:2px solid rgba(0,0,0,0.12); box-shadow:0 -4px 12px rgba(0,0,0,0.18); }
     #question-screen.active .q-answer-bar { display:block; }
     .q-yn { display:flex; gap:12px; }
-    .q-yn .btn { flex:1; margin:0; height:104px; }
+    .q-yn .btn { flex:1 1 0; min-width:0; padding-left:0.3rem; padding-right:0.3rem; margin:0; height:104px; }
     .q-nav { display:flex; gap:10px; margin-top:8px; }
     .q-nav .btn { flex:1; margin:0; padding:0.8rem; min-height:48px; font-size:1.05rem; }
-    body.gloved #question-screen { padding-bottom: calc(240px + env(safe-area-inset-bottom, 0px)); }
+    body.gloved #question-screen { padding-bottom: calc(274px + env(safe-area-inset-bottom, 0px)); }
     body.gloved .q-yn .btn { height:140px; }
     body.panic .q-yn .btn { height:150px; }
     body.panic #question-screen { padding-bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
@@ -902,7 +902,7 @@
     .q-count .btn { margin:0; padding:0.8rem; font-size:1.1rem; min-height:52px; }
     .q-count-row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
     .q-count-row label { font-weight:bold; }
-    .q-count-row input { width:6em; padding:0.6rem; font-size:18px; border:1px solid #ccc; border-radius:8px; background:var(--card-bg); color:var(--text-color); }
+    .q-count-row input { width:7.6em; min-height:52px; box-sizing:border-box; padding:0.6rem; font-size:18px; border:1px solid #ccc; border-radius:8px; background:var(--card-bg); color:var(--text-color); }
     .q-count-tap { background:var(--nhs-dark-blue); font-size:1.4rem !important; min-height:84px !important; }
     .q-count-result { margin-top:8px; font-size:1.1rem; font-weight:bold; }
     /* Role shown as a readable pill in the blue bar */
@@ -926,6 +926,9 @@
     #blackout-curtain { font-size:1rem; }
     .modal-actions { display:flex; gap:10px; flex-wrap:wrap; }
     .modal-actions .btn { flex:1; min-width:120px; }
+    #confirm-modal.prefer-cancel .btn { flex:1 1 100%; padding:0.8rem; }
+    #confirm-modal.prefer-cancel #confirm-cancel { order:-1; min-height:72px; margin-bottom:6px; }
+    #confirm-modal.prefer-cancel #confirm-ok { min-height:48px; font-size:1.05rem; margin-bottom:0; }
     .setting-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #ccc; }
     .setting-row select { padding:8px; font-size:16px; min-height:44px; }
     /* ---- v0.9.0 location + map (15 Oct 2026) ---- */
@@ -965,7 +968,7 @@
     /* Map screen */
     #map-screen { padding-bottom: 0.5rem; }
     .map-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
-    .chip { border:2px solid var(--nhs-blue); background:var(--card-bg); color:var(--nhs-blue); border-radius:999px; padding:8px 10px; font-weight:bold; font-size:0.9rem; white-space:nowrap; min-height:40px; cursor:pointer; font-family:inherit; }
+    .chip { border:2px solid var(--nhs-blue); background:var(--card-bg); color:var(--nhs-blue); border-radius:999px; padding:8px 10px; font-weight:bold; font-size:0.9rem; white-space:nowrap; min-height:48px; cursor:pointer; font-family:inherit; }
     .chip.on { background:var(--nhs-blue); color:#fff; }
     .chip-primary { margin-left:auto; background:var(--nhs-green); border-color:var(--nhs-green); color:#fff; }
     body.night-mode .chip { color:var(--nhs-blue); }
@@ -1163,14 +1166,15 @@
 
     /* Questions: the question first, YES above NO, full width, with a tick and a cross as well as colour. */
     .yn-ico { font-size: 0.85em; margin-right: 0.3em; }
-    body:not(.gloved):not(.panic) .q-yn { flex-direction: column; gap: 14px; }
-    body:not(.gloved):not(.panic) .q-yn .btn { flex: 0 0 auto; height: 84px; font-size: 2rem; }
-    body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(262px + env(safe-area-inset-bottom, 0px)); }
+    /* One arrangement on every phone and in every mode: YES on the left, NO on the right. Only the height changes, so
+       nobody who learned "NO is on the right" finds it somewhere else on another phone (committee review). */
+    .q-yn { gap: 14px; }
+    body:not(.gloved):not(.panic) .q-yn .btn { flex: 1 1 0; height: 112px; font-size: 2rem; }
+    body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
     .q-nav .btn { min-height: 48px; }
     @media (max-height: 760px) {
-        body:not(.gloved):not(.panic) .q-yn { gap: 12px; }
-        body:not(.gloved):not(.panic) .q-yn .btn { height: 68px; font-size: 1.7rem; }
-        body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+        body:not(.gloved):not(.panic) .q-yn .btn { height: 96px; font-size: 1.8rem; }
+        body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(194px + env(safe-area-inset-bottom, 0px)); }
     }
     .q-unsure { font-size: 1.05rem; }
 
@@ -1192,12 +1196,54 @@
 
 
     @media (max-height: 700px) {
-        /* Very short screens: YES and NO go side by side so the question and any counting help stay in view. */
-        body:not(.gloved):not(.panic) .q-yn { flex-direction: row; }
-        body:not(.gloved):not(.panic) .q-yn .btn { flex: 1 1 0; height: 72px; }
-        body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+        /* Very short screens: shorter buttons, so the question and any counting help stay in view. */
+        body:not(.gloved):not(.panic) .q-yn .btn { height: 72px; }
+        body:not(.gloved):not(.panic) #question-screen { padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
         .q-count { padding: 0.5rem; }
+        #question-screen .instruction-card { padding: 0.7rem 0.9rem; margin-bottom: 0.4rem; }
+        .q-instruction { margin-bottom: 0.5rem; }
+        body.gloved .q-yn .btn, body.panic .q-yn .btn { height: 100px; font-size: 1.9rem; }
+        body.gloved .q-nav .btn { min-height: 60px; padding: 0.6rem; }
+        body.gloved #question-screen, body.panic #question-screen { padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+        .q-meta .due-chip { font-size: 0.85rem; padding: 0 8px; }
+        /* Count and type side by side, both above the answer buttons without scrolling. */
+        #q-count.ready { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; align-items: center; }
+        #q-count.ready .btn { font-size: 1rem; padding: 0.4rem; }
+        #q-count.ready .q-count-row { margin: 0; flex-wrap: nowrap; }
+        #q-count.ready .q-count-row label { display: none; }
+        #q-count.ready .q-count-row input { flex: 1; width: auto; min-width: 0; }
+        #q-count.ready .q-count-row span { display: none; }
+        #q-count.ready .q-count-result { grid-column: 1 / -1; margin-top: 4px; font-size: 1rem; }
+        #q-count.ready .q-count-result:empty { display: none; }
     }
+    /* The smallest phones: the status pills give their room to the question. */
+    @media (max-height: 600px) { body[data-screen="question-screen"] .status-bar { display: none; } }
+    /* A phone on its side in a browser: the question gets the room the blue bars take. */
+    @media (orientation: landscape) and (max-height: 480px) {
+        body[data-screen="question-screen"] header, body[data-screen="question-screen"] .status-bar, body[data-screen="question-screen"] footer { display: none !important; }
+    }
+    /* "Next casualty" is always in the same place, at the bottom of the screen, whatever the result says. */
+    .rs-next-bar { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-width: 800px; margin: 0 auto; z-index: 1400; background: var(--card-bg);
+        padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 2px solid rgba(0,0,0,0.12); box-shadow: 0 -4px 12px rgba(0,0,0,0.18); }
+    #result-screen.active .rs-next-bar { display: block; }
+    .rs-next-bar .btn-next { width: 100%; margin: 0; }
+    #result-screen { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+    body.gloved #result-screen { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+    /* One-hand mode has its own "Next casualty" in its bar. */
+    body.one-hand #result-screen.active .rs-next-bar { display: none; }
+    body.demo-story .rs-next-bar { bottom: var(--dbar); }
+    @media print { .rs-next-bar { display: none !important; } }
+    /* How many other casualties are due a check, without going back to the home screen. */
+    .due-chip { display: none; border: 2px solid #8A1500; background: #FFE9E5; color: #8A1500; border-radius: 999px; font-weight: 800; font-size: 1rem; padding: 2px 12px; font-family: inherit; }
+    .due-chip.on { display: inline-flex; align-items: center; }
+    button.due-chip { min-height: 48px; cursor: pointer; }
+    /* Sizes: what to do is the line people act on, so it is not smaller than the rest. */
+    #action-box.rs-action { font-size: 1.125rem; }
+    .q-meta .editable-id, .rs-head .editable-id { position: relative; display: inline-block; }
+    .q-meta .editable-id::after, .rs-head .editable-id::after { content: ''; position: absolute; left: -4px; right: -4px; top: -12px; bottom: -12px; }
+    .q-context.u2 { border-color: #A50000; background: #DA291C; color: #fff; font-size: 1.15rem; text-align: center; }
+    #tod-modal #tod-back { flex: 1 1 100%; background: var(--card-bg); color: var(--text-color); border: 2px solid var(--nhs-grey); }
+    #tod-modal .btn { padding: 0.8rem 0.5rem; min-height: 56px; font-size: 1.05rem; }
     @media (max-width: 420px) { #question-header { display: none; } .q-meta { font-size: 0.9rem; } }
     #result-screen .mini-btn { min-width: 48px; min-height: 48px; }
     .rs-link { min-height: 48px; margin-bottom: 16px; }
@@ -1804,9 +1850,10 @@
     <div class="modal-box" style="display:flex; flex-direction:column; align-items:center; max-width:600px;">
         <button type="button" class="btn btn-secondary qr-close-top" onclick="closeQR()">✕ Close</button>
         <h3 id="qr-title">Hand over this casualty</h3>
+        <!-- The code first: on a small phone it was cut off below the steps (committee review). -->
+        <div id="qrcode"></div>
         <ol id="qr-steps" class="handover-steps" style="display:none;"></ol>
         <p class="qr-meta" id="qr-summary"></p>
-        <div id="qrcode"></div>
         <p id="qr-desc">Scan to transfer data. Increase brightness for best results.</p>
         <p class="qr-meta" id="qr-expiry"></p>
         <button class="btn btn-primary" id="btn-demo-ack" style="display:none; width:100%; padding:0.8rem; font-size:0.95rem; background:#B35900;" onclick="demoReceiverScanned()">🎓 Demo: the receiver scanned it</button>
@@ -2075,13 +2122,14 @@
                 <strong id="question-header">Assessment</strong>
                 <span>Patient <strong id="q-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Patient ID, tap to edit" onclick="editPatientId()">...</strong></span>
                 <span id="q-progress" class="q-progress"></span>
+                <span id="q-due" class="due-chip"></span>
             </div>
             <div id="q-context" class="q-context" role="status"></div>
             <div class="instruction-card" id="question-text" aria-live="polite" aria-atomic="true">Question goes here?</div>
             <div id="clinical-instruction-box" class="q-instruction" style="display:none;"></div>
             <div id="q-count" class="q-count" style="display:none;"></div>
             <div id="q-unsure" class="q-unsure"></div>
-            <button type="button" id="btn-under2" class="btn btn-under2" style="display:none;" onclick="answerTap(MITTLib.TST_UNDER2)">👶 Child under 2? Tap: always P1</button>
+            <button type="button" id="btn-under2" class="btn btn-under2" style="display:none;" onclick="answerTap(MITTLib.TST_UNDER2)">👶 Child under 2? Tap here</button>
             <!-- YES / NO are pinned to the bottom of the screen so they are always reachable without scrolling. -->
             <div class="q-answer-bar" id="q-answer-bar">
                 <div class="q-yn">
@@ -2100,7 +2148,6 @@
                 <span>Patient <strong id="r-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Patient ID, tap to edit" onclick="editPatientId(true)"></strong> <button type="button" class="mini-btn" onclick="scanTagForCurrent()" aria-label="Scan the tag to set this ID" title="Scan the tag">📷</button></span>
                 <span id="reassess-head"></span>
             </div>
-            <div id="result-alerts"></div>
             <div id="result-tag" class="triage-tag">
                 <span id="tag-text">P1</span>
                 <span class="triage-label" id="tag-label">IMMEDIATE</span>
@@ -2108,8 +2155,8 @@
             </div>
             <div id="action-box" class="rs-action"></div>
             <p id="rs-tag" class="rs-tag">🏷 Put the matching colour tag on the casualty.</p>
+            <div id="result-alerts"></div>
             <button id="btn-change-answer" class="rs-link" style="display:none;" onclick="changeLastAnswer()">↩ Tapped the wrong button? Change the last answer</button>
-            <button class="btn btn-primary btn-next" onclick="nextPatient()">Next casualty →</button>
             <div class="rs-row rs-main">
                 <button class="btn btn-primary rs-handover" id="btn-handover" onclick="generatePatientQR()">📱 Hand over this patient</button>
                 <button class="btn btn-secondary rs-more-btn" id="btn-patient-more" onclick="openPatientMore()">☰ More</button>
@@ -2119,7 +2166,10 @@
                 <button id="btn-reassess" class="btn btn-secondary rs-small" onclick="openReassessModal()">⏱ Reassess <span id="reassess-state-pill"></span></button>
             </div>
 
+            <button type="button" id="r-due" class="due-chip" style="align-self:center; margin:4px auto 8px;" onclick="$('log-filter').value = '__alerts'; showLog();"></button>
             <details id="clinical-prompts" class="clinical-prompt rs-prompts"></details>
+            <!-- Pinned to the bottom like YES / NO, so it never moves or needs a scroll. -->
+            <div class="rs-next-bar"><button class="btn btn-primary btn-next" onclick="nextPatient()">Next casualty →</button></div>
 
             <!-- "More" for this patient: a panel that slides up over the result, so the result itself never needs scrolling. -->
             <div id="patient-more" class="pm-overlay" onclick="if (event.target === this) closePatientMore()">
@@ -2895,7 +2945,7 @@
 
     // ---------- In-app confirm / prompt / blocking alert ----------
     let _confirmResolver = null;
-    function _openConfirm({ title, message, okLabel, cancelLabel, danger, requireText, input, defaultValue, alertOnly }) {
+    function _openConfirm({ title, message, okLabel, cancelLabel, danger, requireText, input, defaultValue, alertOnly, preferCancel }) {
         if (_confirmResolver) { const r = _confirmResolver; _confirmResolver = null; r(false); } // never leave a promise hanging
         setText('confirm-title', title || 'Confirm');
         setText('confirm-message', message || '');
@@ -2904,6 +2954,9 @@
         okBtn.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
         cancelBtn.textContent = cancelLabel || 'Cancel';
         cancelBtn.style.display = alertOnly ? 'none' : '';
+        // Where going on is the usual answer it is the big blue button on top, and it has the keyboard focus.
+        $('confirm-modal').classList.toggle('prefer-cancel', !!preferCancel);
+        cancelBtn.className = 'btn ' + (preferCancel ? 'btn-primary' : 'btn-secondary');
         const grp = $('confirm-input-group'), inp = $('confirm-input');
         inp.value = defaultValue || '';
         if (requireText) {
@@ -2916,7 +2969,7 @@
             okBtn.disabled = false; inp.oninput = null;
         } else { grp.style.display = 'none'; okBtn.disabled = false; inp.oninput = null; }
         $('confirm-modal').style.display = 'flex';
-        setTimeout(() => ((input || requireText) ? inp : okBtn).focus(), 50);
+        setTimeout(() => ((input || requireText) ? inp : preferCancel ? cancelBtn : okBtn).focus(), 50);
     }
     // One dialog at a time: a second one waits until the first is answered, instead of replacing it and silently
     // answering it "Cancel" (v0.19.5 test).
@@ -3711,8 +3764,8 @@
         { id: 'breathing', question: 'Breathing?', instruction: 'Open the airway if required, then check for breathing again. Children (<12) not breathing: if resources allow, consider 5 rescue breaths if submersion / immersion / smoke inhalation.', unsure: 'YES', unsureText: 'If you see any sign of breathing, tap YES.' },
         { id: 'voice', question: 'Responds to voice?', instruction: '', unsure: 'NO' },
         { id: 'age', question: 'Aged 2 years or over?', instruction: 'Estimate if unknown. Under 2 is P1.', unsure: 'NO' },
-        { id: 'rr', question: 'Breathing rate 12 – 23?', instruction: 'Count breaths per minute.', unsure: 'NO', count: { what: 'breaths', label: 'RR', yesIf: MITTLib.MITT_COUNT.rr.yesIf } },
-        { id: 'hr', question: 'Heart rate 100 or more?', instruction: 'Count the pulse.', unsure: 'YES', count: { what: 'beats', label: 'HR', yesIf: MITTLib.MITT_COUNT.hr.yesIf } },
+        { id: 'rr', question: 'Breathing rate 12 – 23?', instruction: 'Count breaths per minute.', unsure: 'NO', count: { what: 'breaths', label: 'RR', name: 'breathing rate', max: 90, yesIf: MITTLib.MITT_COUNT.rr.yesIf } },
+        { id: 'hr', question: 'Heart rate 100 or more?', instruction: 'Count the pulse.', unsure: 'YES', count: { what: 'beats', label: 'HR', name: 'heart rate', max: 250, yesIf: MITTLib.MITT_COUNT.hr.yesIf } },
     ];
     // Longest possible path through each flow (TST ends after penetrating OR breathing).
     const FLOW_MAX_QUESTIONS = { TST: 4, MITT: 7 };
@@ -3770,7 +3823,7 @@
     }
     document.addEventListener('click', (ev) => {
         if (Date.now() - _screenShownAt >= _screenGuardMs) return;
-        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #question-screen.active .btn-yes, #question-screen.active .btn-no, #question-screen.active #btn-under2, #one-hand-bar button') : null;
+        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #question-screen.active .btn-yes, #question-screen.active .btn-no, #question-screen.active #btn-under2, #question-screen.active .q-nav button:not(#btn-back), #one-hand-bar button') : null;
         if (!t || !ev.isTrusted) return;
         ev.preventDefault(); ev.stopPropagation();
     }, true);
@@ -3862,7 +3915,8 @@
         const ctx = $('q-context');
         const prevIdx = pendingCorrectionUid ? indexByUid(pendingCorrectionUid) : pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
         if (ctx) {
-            if (prevIdx > -1) { ctx.textContent = `${pendingCorrectionUid ? 'Changing the last answer for' : 'Re-triage of'} ${incidentLog[prevIdx].id} (now ${catShort(incidentLog[prevIdx].category)}). Not a new casualty.`; ctx.style.display = 'block'; }
+            ctx.classList.remove('u2');
+            if (prevIdx > -1) showQuestionContext(prevIdx);
             else { ctx.textContent = ''; ctx.style.display = 'none'; }
         }
         const flow = flowFor(currentTool);
@@ -3881,6 +3935,26 @@
         $('btn-back').style.display = stepHistory.length > 0 ? 'block' : 'none';
         $('btn-under2').style.display = (currentTool === 'TST' && stepObj.id === 'walking') ? 'block' : 'none';
         renderCount(stepObj);
+        // The follow-up question for a child under 2 looks like the ordinary one, so it says what it is for.
+        const u2 = stepObj.id === 'bleeding_u2', ctx = $('q-context');
+        if (u2) { ctx.textContent = '👶 CHILD UNDER 2: this will be P1. Not under 2? Tap Back.'; ctx.style.display = 'block'; }
+        else if (ctx.classList.contains('u2')) { ctx.textContent = ''; ctx.style.display = 'none'; const i = pendingCorrectionUid ? indexByUid(pendingCorrectionUid) : pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1; if (i > -1) showQuestionContext(i); }
+        ctx.classList.toggle('u2', u2);
+        renderDueChips();
+    }
+    function showQuestionContext(i) {
+        const ctx = $('q-context');
+        ctx.textContent = `${pendingCorrectionUid ? 'Changing the last answer for' : 'Re-triage of'} ${incidentLog[i].id} (now ${catShort(incidentLog[i].category)}). Not a new casualty.`;
+        ctx.style.display = 'block';
+    }
+    // Other casualties whose check is overdue, or who need a clinician now. On the question screen it is only a note:
+    // leaving half-way through a triage loses the answers.
+    function renderDueChips() {
+        const cur = currentPatientId;
+        const a = patientAlerts(Date.now());
+        const n = a.overdue.concat(a.hcp).filter(r => r.id !== cur).length;
+        ['q-due', 'r-due'].forEach(id => { const c = $(id); c.classList.toggle('on', n > 0); c.textContent = n ? `⚠ ${n} other${n === 1 ? '' : 's'} due a check` : ''; });
+        if (n) $('r-due').textContent += ' ›';
     }
 
     // ---------- MITT counting help (breathing rate / heart rate) ----------
@@ -3896,10 +3970,16 @@
         clearChildren(box);
         if (!stepObj || !stepObj.count) { box.style.display = 'none'; return; }
         box.style.display = 'block';
+        box.classList.add('ready');
         const c = stepObj.count;
         const startBtn = el('button', { type: 'button', className: 'btn btn-primary', text: `⏱ Count for ${COUNT_SECONDS} seconds`, onclick: () => startCount(stepObj) });
-        const input = el('input', { type: 'number', id: 'q-count-input', inputmode: 'numeric', min: '0', max: '300', placeholder: 'per min', 'aria-label': `${c.label} per minute` });
-        input.addEventListener('input', () => { const v = parseInt(input.value, 10); if (v >= 0 && v <= 300) setMeasured(stepObj, v, 'entered'); else clearMeasured(stepObj); });
+        const input = el('input', { type: 'number', id: 'q-count-input', inputmode: 'numeric', min: '0', max: '300', placeholder: `${c.label} per min`, 'aria-label': `${c.label} per minute` });
+        input.addEventListener('input', () => {
+            const t = String(input.value).trim(), v = Number(t);
+            if (/^\d+$/.test(t) && v >= 1 && v <= (c.max || 300)) { setMeasured(stepObj, v, 'entered'); return; }
+            clearMeasured(stepObj);
+            if (t || (input.validity && input.validity.badInput)) setText('q-count-result', `Check the number: ${t ? `${t} is` : 'that is'} not a likely ${c.name}. It is not used.`);
+        });
         const prev = measuredVals[stepObj.id];
         if (prev && prev.how === 'entered') input.value = prev.value;
         box.appendChild(startBtn);
@@ -3911,6 +3991,8 @@
         stopCount();
         const box = $('q-count');
         clearChildren(box);
+        box.classList.remove('ready');
+        clearMeasured(stepObj);   // a new count replaces the old reading, even if nothing is tapped
         countState = { taps: 0, end: Date.now() + COUNT_SECONDS * 1000, stepId: stepObj.id };
         const tapBtn = el('button', { type: 'button', className: 'btn q-count-tap', onclick: () => { if (!countState) return; countState.taps++; triggerHaptic('tap'); paint(); } });
         const status = el('div', { className: 'q-count-result', 'aria-live': 'polite' });
@@ -3936,7 +4018,7 @@
         measuredVals[stepObj.id] = { value: Math.round(value), how, label: stepObj.count.label, yes: stepObj.count.yesIf(value) };
         showMeasured(stepObj, measuredVals[stepObj.id]);
     }
-    function clearMeasured(stepObj) { delete measuredVals[stepObj.id]; setText('q-count-result', ''); }
+    function clearMeasured(stepObj) { delete measuredVals[stepObj.id]; if ($('q-count-result')) setText('q-count-result', ''); }
     function showMeasured(stepObj, m) {
         const near = m.how === 'counted' && MITTLib.countNearCutoff(stepObj.id, m.value);
         setText('q-count-result', `${m.label} ${m.value}/min${m.how === 'counted' ? ' (counted)' : ''}: suggests ${m.yes ? 'YES' : 'NO'}.${near ? ' Close to the cut-off: a 15-second count can be out by up to 4 a minute, so count for longer or type the rate if unsure.' : ''} Tap YES or NO to confirm.`);
@@ -3985,7 +4067,7 @@
         setTimeout(() => inAppConfirm({ title: 'Triage not finished', message: `The app closed before ${open.id} was saved, so there is no record for that patient. Triage them again. The next new casualty will get a different ID.`, okLabel: 'OK', alertOnly: true }), 600);
     }
     async function confirmCancelCase() {
-        const ok = await inAppConfirm({ title: 'Cancel this assessment?', message: 'Nothing is saved for this patient ID.', okLabel: 'Cancel assessment', cancelLabel: 'Continue assessment', danger: true });
+        const ok = await inAppConfirm({ title: 'Stop this triage?', message: 'The answers so far are thrown away and nothing is saved for this casualty.', okLabel: 'Throw away answers', cancelLabel: 'Keep going', danger: true, preferCancel: true });
         if (ok) { logAudit('TRIAGE_CANCELLED', currentPatientId || '-', `Assessment cancelled part-way (${currentTool}${pendingReTriageUid ? ', re-triage' : pendingCorrectionUid ? ', correction' : ''}); nothing saved`, Date.now()); pendingReTriageUid = null; pendingCorrectionUid = null; ls('mit_triage_open', null); resetToHome(); }
     }
     let pendingDeadEntry = null;
@@ -4201,6 +4283,9 @@
         // The latest triage time; after a re-triage the first one follows in brackets.
         const firstAt = entry.createdAt || entry.timestamp, lastAt = entry.timestamp || firstAt;
         setText('reassess-head', `${userRole === 'HCP' && entry.tool ? entry.tool + ' • ' : ''}${fmtTime(lastAt)}${firstAt && lastAt && fmtTime(firstAt) !== fmtTime(lastAt) ? ` (first ${fmtTime(firstAt)})` : ''}`);
+        // The number links the paper tag to this record (Jake, 23 Dec 2026). A typed or scanned ID is already on the tag.
+        const autoNo = /-(?:TST|MITT)-(\d+)$/.exec(entry.id || '');
+        setText('rs-tag', `🏷 Put the matching colour tag on the casualty${autoNo && !entry.cardNo ? ` and write ${autoNo[1]} on it` : ''}.`);
         renderResultAlerts(entry);
         $('btn-change-answer').style.display = (!MITTLib.isVoided(entry) && lastTriagePath && lastTriagePath.uid === entry.uid && lastTriagePath.path.length) ? 'block' : 'none';
         refreshCurrentPatientLocationStatus();
@@ -4239,6 +4324,7 @@
         });
         updateSectionSummaries(entry);
         updateReassessPill(entry);
+        renderDueChips();
         showScreen('result-screen');
     }
     function renderResultAlerts(entry) {
@@ -4257,9 +4343,10 @@
         }
         if (entry.reassessOutcome === 'worsened' && entry.worsenedPrev) box.appendChild(el('div', { className: 'alert-card info', id: 'worsened-card' }, [el('h4', { text: 'Marked as worsened: re-triage needed' }), `Recorded at ${fmtTime(entry.lastReassessed)}.`,
             el('button', { type: 'button', className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Tapped Worsened by mistake? Undo it', onclick: () => undoWorsened(entry.uid) })]));
-        if (entry.category === 'NOT_BREATHING') {
-            const card = el('div', { className: 'alert-card' }, [el('h4', { text: 'Needs healthcare reassessment' }), 'Triaged Not Breathing (TST). A healthcare responder must reassess as soon as possible and set the category (e.g. Dead or P1).']);
-            if (userRole === 'HCP') card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Change category now', onclick: () => { openSection('sec-category', true); setTimeout(() => $('p-cat-override').focus(), 150); } }));
+        // The line under the category already says a healthcare responder must reassess; the card is for the one who can.
+        if (entry.category === 'NOT_BREATHING' && userRole === 'HCP') {
+            const card = el('div', { className: 'alert-card' }, [el('h4', { text: 'Needs healthcare reassessment' }), 'Set the category (e.g. Dead or P1) once you have reassessed.']);
+            card.appendChild(el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Change category now', onclick: () => { openSection('sec-category', true); setTimeout(() => $('p-cat-override').focus(), 150); } }));
             box.appendChild(card);
         }
         const dups = duplicateIdSet();
@@ -4917,7 +5004,7 @@
         setText('qr-expiry', `Check code ${MITTLib.shortCodeFromHash(wrapper.h)} • version ${wrapper.rv} • app v${APP_VERSION}`);
         $('btn-demo-ack').style.display = demoMode() ? '' : 'none';
         // Demo: the practice button sits straight under the steps, so it is on screen without scrolling.
-        if (demoMode()) { try { const st = $('qr-steps'); st.parentNode.insertBefore($('btn-demo-ack'), st.nextSibling); } catch (e) {} }
+        if (demoMode()) { try { const st = $('qr-steps'); st.parentNode.insertBefore($('btn-demo-ack'), st); } catch (e) {} }
         $('qr-modal').style.display = 'flex';
         entry.lastQr = { hash: wrapper.h, rv: wrapper.rv, at: Date.now(), content: qrContentHash(entry) };
         markHandoverPending(entry);
@@ -7945,6 +8032,7 @@
         if ($('log-screen').classList.contains('active') && !$('log-search').value) renderLogTable();
         if ($('result-screen').classList.contains('active') && currentEntry()) updateReassessPill(currentEntry());
         if ($('home-screen').classList.contains('active')) renderHomeAlerts();
+        if (/^(question|result)-screen$/.test(document.body.dataset.screen || '')) renderDueChips();
     }, 30 * 1000);
 
     // Two copies of the app open at once (two tabs, or the installed app plus a browser tab) would
