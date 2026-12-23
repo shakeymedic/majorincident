@@ -804,7 +804,7 @@
     .cat-bg-P3 { background-color: var(--fill-green) !important; color: #fff !important; }
     .cat-bg-NOT_BREATHING { background-color: #A7A9AC !important; color: #000 !important; }
     .cat-bg-DEAD { background-color: #000 !important; color: #fff !important; }
-    .cat-bg-P1_HOLD { background-color: #00AEEF !important; color: #fff !important; }
+    .cat-bg-P1_HOLD { background-color: #00AEEF !important; color: #0f172a !important; }
     body.night-mode .cat-bg-DEAD { border: 2px solid #fff; }
     /* TST labels carry a checked border (NHS England casualty labelling 2023); MITT is solid colour. */
     .tool-TST {
@@ -6373,10 +6373,15 @@
         clearChildren(box);
         try { renderToolButtons(); } catch (e) {}   // the buttons name a waiting re-triage (v0.28.0)
         // v0.23.0: two lines for everyone, a proper close button, and it goes by itself after the first triage.
-        if (!coachDone() && !(typeof CMD !== 'undefined' && CMD.cfg && CMD.cfg.commander)) box.appendChild(el('div', { className: 'alert-card info coach-card', id: 'home-coach', onclick: dismissCoach }, [
+        if (!coachDone() && !(typeof CMD !== 'undefined' && CMD.cfg && CMD.cfg.commander)) {
+            // Not a button itself (it holds one): a tap anywhere still hides it, the ✕ does it for keyboards and screen readers.
+            const coach = el('div', { className: 'alert-card info coach-card', id: 'home-coach' }, [
             el('button', { type: 'button', className: 'coach-close', id: 'home-coach-close', 'aria-label': 'Hide this guide', text: '✕', onclick: (e) => { e.stopPropagation(); dismissCoach(); } }),
             el('strong', { text: 'Tap START TRIAGE' }),
-            ' and answer YES or NO. Then put the matching colour tag on the casualty: the app does not replace the paper tag.']));
+            ' and answer YES or NO. Then put the matching colour tag on the casualty: the app does not replace the paper tag.']);
+            coach.addEventListener('click', dismissCoach);
+            box.appendChild(coach);
+        }
         const rt = pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
         if (rt > -1) box.appendChild(el('div', { className: 'alert-card info' }, [el('h4', { text: `Re-triaging ${incidentLog[rt].id} (currently ${catShort(incidentLog[rt].category)})` }), 'Choose TST or MITT below. The same record is updated.', el('button', { className: 'btn btn-secondary', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Cancel re-triage', onclick: cancelReTriage }),
             incidentLog[rt].worsenedPrev ? el('button', { type: 'button', className: 'btn btn-secondary', id: 'btn-undo-worsened', style: 'margin:8px 0 0 0; padding:0.7rem;', text: 'Tapped Worsened by mistake? Undo it', onclick: () => undoWorsened(incidentLog[rt].uid) }) : '']));
