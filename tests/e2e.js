@@ -1646,7 +1646,7 @@ async function test(name, fn) {
         assert.match(await W.textContent('#btn-path-medical'), /Paramedic, doctor or nurse/);
         await W.click('#btn-path-medical');
         assert.strictEqual(await W.evaluate(() => document.getElementById('btn-role-paramedic')), null, 'v0.23.0: one Start button for clinicians');
-        assert.match(await W.textContent('#btn-role-clinician'), /Start/);
+        assert.match(await W.textContent('#btn-role-clinician'), /Continue/);
         await W.click('#btn-intro-back');
         await W.click('#btn-path-nonmed');
         await W.fill('#intro-triager', 'PC Whiskey');
