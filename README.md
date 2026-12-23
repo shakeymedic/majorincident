@@ -164,6 +164,22 @@ The end-to-end suite covers the two-phone handover, the map and location feature
 
 ## Contributing / change log
 
+### v0.28.0 build 2026-12-23-committee — first fixes from the committee usability review (23 December 2026)
+
+Five reviewers drove v0.27.0 on phone, tablet and laptop sizes (first-time responder, clinician, commander, ergonomics and visibility, records and hand over). This release holds the fixes for the findings that could put a casualty in the wrong category or lose a record. The rest are listed in the review write-up for a decision.
+
+- **Double taps.** The first question is now guarded for 0.8 s when it appears, as the result screen already was, and the gap between two answers is 0.8 s (was 0.4 s). Before, a double tap on "Next casualty" could save a P3 for a casualty nobody had assessed, and two NO taps 0.45 s apart skipped "Talking?". Buttons that are ignoring taps are dimmed.
+- **"Change the last answer"** sits 16 px clear of "Next casualty" (it touched it), and its question carries an amber strip: "Changing the last answer for 001 (now P1). Not a new casualty." A re-triage question says "Re-triage of 001".
+- **Re-triage waiting on the home screen:** the two big buttons read "RE-TRIAGE 001" instead of "START TRIAGE", so the next new casualty's answers cannot quietly overwrite the old record.
+- **"Next casualty" keeps the tool of the last new casualty.** One "MITT this patient now" no longer moves the following casualty onto MITT.
+- **Every result says "Put the matching colour tag on the casualty."** It was only on the first-use card, which goes after the first triage.
+- **Typed tag numbers** are tidied like scanned ones, so "T1234", "t1234" and "T 1234" are one casualty; Enter starts the triage.
+- **Hand over:** the QR sheet has a Close at the top (the only Close was off the bottom of most phones), and the receiver's Accept and Decline stay in view however long the list is.
+- **Leaving the incident or clearing the phone** warns when casualties have not reached the commander.
+- **Commander screen:** a red "2 of 5 phones silent" pill beside LIVE on every refresh (a screen opened after phones went quiet showed no warning), and the sign-in help names the real "Start an incident" button.
+
+Tests: 7 new end-to-end tests (132 in all).
+
 ### v0.27.0 build 2026-11-24-jobs — the commander gives jobs, and "Add people" on the commander screen (24 November 2026)
 
 Release 3 of the joining, jobs and demo plan.

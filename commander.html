@@ -48,6 +48,10 @@
     .pill.live::before { animation:pulse 2s ease-out infinite; }
     .pill.bad { color:#ff9f97; border-color:rgba(255,159,151,0.7); background:rgba(218,41,28,0.25); }
     .pill.wait { color:#ffe27a; border-color:rgba(255,226,122,0.6); }
+    /* v0.28.0: phones not heard from are named beside LIVE on every refresh, not only when one goes quiet while the page is open. */
+    .pill.silent { color:#fff; background:#b00020; border-color:#ff9aa8; cursor:pointer; font-family:inherit; min-height:32px; }
+    .pill.silent::before { display:none; }
+    .pill.silent[hidden] { display:none; }
     @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(126,240,162,0.7); } 70% { box-shadow:0 0 0 9px rgba(126,240,162,0); } 100% { box-shadow:0 0 0 0 rgba(126,240,162,0); } }
     .meta { font-size:0.82rem; opacity:0.9; font-variant-numeric:tabular-nums; }
     #hdr-updated { white-space:nowrap; }
@@ -502,6 +506,7 @@
     <div id="hdr-incident"></div>
     <div class="hdr-right">
         <span class="pill wait" id="status-pill">Not connected</span>
+        <button type="button" class="pill silent" id="silent-pill" hidden title="Show the phones"></button>
         <span class="meta" id="hdr-updated"></span>
         <span id="clock" class="meta"></span>
         <div class="hdr-btns">
@@ -539,10 +544,10 @@
         <div class="danger hidden" id="signin-error" style="margin-top:0.8rem;"></div>
         <div class="signin-foot">
             <button type="button" class="btn" data-act="signIn">Open incident</button>
-            <p class="muted"><b>Starting a new incident?</b> Open the <a href="index.html">triage app</a> on this device and tap "🎖 Running the incident? Start the commander screen". You get the code and PINs, and this screen opens from there.</p>
+            <p class="muted"><b>Starting a new incident?</b> Open the <a href="index.html">triage app</a> on this device and tap "🎖 Start an incident". You get the code and PINs, and this screen opens from there.</p>
             <p class="muted">No incident? <a href="#DEMO">See the demo incident</a> (made up, updates by itself, nothing sent or received), or run a <a href="demo.html">linked demo</a> (this screen with demo phones beside it).</p>
         </div>
-        <div class="how"><b>Where the code comes from:</b> the commander's phone shows it on the start screen with <b>"🎖 Running the incident? Start the commander screen"</b>, or in ⚙ Settings → Incident. On that phone this page signs in by itself. Data is held for 24 hours after the last update, then deleted. For a TV in the command post, use <b>Wall display</b> (or add <b>/wall</b> to the link) and the ⛶ button for full screen.</div>
+        <div class="how"><b>Where the code comes from:</b> the commander's phone shows it on the start screen with <b>"🎖 Start an incident"</b>, or in ⚙ Settings → Incident. On that phone this page signs in by itself. Data is held for 24 hours after the last update, then deleted. For a TV in the command post, use <b>Wall display</b> (or add <b>/wall</b> to the link) and the ⛶ button for full screen.</div>
     </div>
 
     <div id="dash" class="hidden">

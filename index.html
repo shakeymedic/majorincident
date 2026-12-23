@@ -458,6 +458,12 @@
     .rs-action { font-weight:bold; text-align:center; font-size:1rem; color:var(--text-color); margin:0 0 0.6rem; }
     .rs-row { display:flex; gap:8px; margin-bottom:8px; }
     .btn-next { background:var(--nhs-green); font-size:1.25rem; padding:1rem; margin-bottom:8px; }
+    /* Buttons that would ignore a tap for the moment (double-tap guard) look dimmed, so a dropped tap is not a mystery. */
+    body.tap-wait #question-screen.active .btn-yes, body.tap-wait #question-screen.active .btn-no, body.tap-wait #question-screen.active #btn-under2,
+    body.tap-wait #result-screen.active .btn-next { opacity: 0.55; }
+    .q-context { display:none; margin:0 0 0.6rem; padding:8px 10px; border-radius:8px; border:2px solid #B35900; background:#FFF4E5; color:#5C2E00; font-weight:bold; font-size:1rem; }
+    body.night-mode .q-context { background:#3a2500; color:#FFD9A8; }
+    .rs-tag { text-align:center; font-size:1rem; margin:0 0 0.6rem; color:var(--text-color); }
     .rs-link { display:block; width:100%; background:none; border:0; color:var(--nhs-blue); text-decoration:underline; font-size:0.9rem; padding:4px 0 8px; cursor:pointer; text-align:center; }
     body.night-mode .rs-link { color:var(--nhs-yellow); }
     .rs-hcp-row { align-items:stretch; }
@@ -506,6 +512,8 @@
     #paste-modal { z-index: 2700; }
     /* Confirm-action modal sits on top of everything */
     #confirm-modal { z-index: 3500; }
+    .qr-close-top { align-self:flex-end; width:auto; min-height:48px; padding:0.5rem 1rem; margin:-10px -10px 4px 0; font-size:1rem; }
+    .modal-actions.stay { position:sticky; bottom:-25px; background:var(--card-bg); padding:10px 0 25px; margin-bottom:-25px; z-index:1; box-shadow:0 -8px 8px -8px rgba(0,0,0,0.35); }
     .modal-box {
         background: var(--card-bg); padding: 25px; border-radius: 12px; width: 90%; max-width: 500px; color: var(--text-color);
         box-shadow: 0 10px 25px rgba(0,0,0,0.5);
@@ -805,6 +813,8 @@
     .btn-start { background: var(--nhs-green); font-size: 2rem; letter-spacing: 1px; padding: 1.6rem 1rem; min-height: 130px; border: 4px solid #00592a; }
     .btn-start span { display: block; font-size: 1rem; font-weight: normal; letter-spacing: 0; margin-top: 4px; }
     .btn-start.mitt-main { background: #A84F00; border-color: #6e3400; }
+    .btn-start.retriage { background: #5C2E00; border-color: #2e1700; }
+    #result-screen.reopened .rs-tag { display:none; }
     body.gloved .btn-start { min-height: 160px; font-size: 2.3rem; }
     .home-row { display: flex; gap: 10px; margin-bottom: 1rem; }
     .home-row .btn { flex: 1 1 0; min-width: 0; margin-bottom: 0; font-size: 1.05rem; padding: 1.1rem 0.5rem; }
@@ -1185,7 +1195,7 @@
     }
     @media (max-width: 420px) { #question-header { display: none; } .q-meta { font-size: 0.9rem; } }
     #result-screen .mini-btn { min-width: 48px; min-height: 48px; }
-    .rs-link { min-height: 44px; }
+    .rs-link { min-height: 48px; margin-bottom: 16px; }
     #sec-more .btn { min-height: 48px; }
     .setup-sector-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .setup-chip { flex: 1 1 45%; min-height: 48px; border-radius: 10px; border: 2px solid var(--nhs-dark-blue); background: #fff; color: var(--nhs-dark-blue); font-weight: 700; font-size: 0.95rem; cursor: pointer; padding: 6px 8px; }
@@ -1648,7 +1658,7 @@
         <div id="bulk-receive-warn" class="alert-card" style="display:none;"></div>
         <div id="bulk-receive-list"></div>
         <p class="qr-meta">Nothing on this device is deleted. Patients already here are matched by their permanent record ID; categories are never downgraded automatically.</p>
-        <div class="modal-actions" style="margin-top:1rem;">
+        <div class="modal-actions stay" style="margin-top:1rem;">
             <button class="btn btn-primary" style="background:var(--nhs-green);" id="btn-bulk-accept" onclick="acceptBulkPreview()">✓ Accept &amp; import</button>
             <button class="btn btn-danger" onclick="declineBulkPreview()">✕ Decline</button>
         </div>
@@ -1716,7 +1726,7 @@
         <h3 id="manual-id-title">Enter Patient ID</h3>
         <p>Scan the barcode or QR on the triage tag or wristband, or type the number printed on it.</p>
         <button type="button" class="btn btn-primary" id="btn-scan-tag" onclick="scanTagForNewPatient()">📷 Scan the tag / wristband</button>
-        <div class="input-group"><label for="manual-id-input">Or type it</label><input type="text" id="manual-id-input" placeholder="e.g. T1234" autocomplete="off" autocapitalize="characters"></div>
+        <div class="input-group"><label for="manual-id-input">Or type it</label><input type="text" id="manual-id-input" placeholder="e.g. T1234" autocomplete="off" autocapitalize="characters" enterkeyhint="go" onkeydown="if(event.key==='Enter'){event.preventDefault();submitManualId();}"></div>
         <div class="modal-actions">
             <button class="btn btn-primary" onclick="submitManualId()">Start triage</button>
             <button class="btn btn-secondary" onclick="closeManualId()">Cancel</button>
@@ -1784,6 +1794,7 @@
 
 <div id="qr-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="qr-title">
     <div class="modal-box" style="display:flex; flex-direction:column; align-items:center; max-width:600px;">
+        <button type="button" class="btn btn-secondary qr-close-top" onclick="closeQR()">✕ Close</button>
         <h3 id="qr-title">Hand over this casualty</h3>
         <ol id="qr-steps" class="handover-steps" style="display:none;"></ol>
         <p class="qr-meta" id="qr-summary"></p>
@@ -1805,7 +1816,7 @@
         <div id="preview-warn" class="alert-card" style="display:none;"></div>
         <div id="preview-content"></div>
         <p class="qr-meta">Check the patient's ID and category against their physical triage label before accepting.</p>
-        <div class="modal-actions" style="margin-top:1rem;">
+        <div class="modal-actions stay" style="margin-top:1rem;">
             <button class="btn btn-primary" style="background-color: var(--nhs-green);" onclick="acceptPreview()" id="btn-accept-preview">✓ Accept</button>
             <button class="btn btn-danger" onclick="declinePreview()">✕ Decline</button>
         </div>
@@ -2056,6 +2067,7 @@
                 <span>Patient <strong id="q-patient-id" class="editable-id" role="button" tabindex="0" aria-label="Patient ID, tap to edit" onclick="editPatientId()">...</strong></span>
                 <span id="q-progress" class="q-progress"></span>
             </div>
+            <div id="q-context" class="q-context" role="status"></div>
             <div class="instruction-card" id="question-text" aria-live="polite" aria-atomic="true">Question goes here?</div>
             <div id="clinical-instruction-box" class="q-instruction" style="display:none;"></div>
             <div id="q-count" class="q-count" style="display:none;"></div>
@@ -2086,6 +2098,7 @@
                 <div id="hr-badge" class="hr-badge" style="display:none;">HIGH RISK</div>
             </div>
             <div id="action-box" class="rs-action"></div>
+            <p id="rs-tag" class="rs-tag">🏷 Put the matching colour tag on the casualty.</p>
             <button id="btn-change-answer" class="rs-link" style="display:none;" onclick="changeLastAnswer()">↩ Tapped the wrong button? Change the last answer</button>
             <button class="btn btn-primary btn-next" onclick="nextPatient()">Next casualty →</button>
             <div class="rs-row rs-main">
@@ -2393,8 +2406,8 @@
 </div>
 <script>
     // ---------- App version / build ----------
-    const APP_VERSION = '0.27.0';
-    const APP_BUILD = '2026-11-24-jobs';
+    const APP_VERSION = '0.28.0';
+    const APP_BUILD = '2026-12-23-committee';
     // Training mode: a completely separate database, backup copy and counters, chosen at start-up.
     // Switching mode always reloads the app, so a page can never mix real and practice records.
     const TRAINING = (() => { try { return localStorage.getItem('mit_training') === '1'; } catch (e) { return false; } })();
@@ -3729,16 +3742,28 @@
     // A tap that lands on a screen that has only just appeared is ignored (v0.22.1 first-time-user test): a quick
     // second tap on YES landed on "Next casualty", which sits in the same place, so the result was never seen and the
     // next casualty started. 0.8 s covers a double tap and a "did that work?" second tap.
-    // Only the result screen: elsewhere the buttons do not sit where the previous screen's were.
-    let _screenShownAt = 0, _screenGuardMs = 0;
+    // v0.28.0 (committee review): the question screen is guarded as well. "Next casualty" and "MITT this patient now"
+    // open the first question with YES under the same spot on common phones, so a double tap saved a P3 for a
+    // casualty nobody had assessed. While the guard runs the buttons are dimmed (body.tap-wait), so a dropped tap
+    // is not a mystery.
+    let _screenShownAt = 0, _screenGuardMs = 0, _tapWaitTimer = null;
+    const TAP_GUARD_MS = 800;
+    function tapWait(ms) {
+        document.body.classList.add('tap-wait');
+        clearTimeout(_tapWaitTimer);
+        _tapWaitTimer = setTimeout(() => document.body.classList.remove('tap-wait'), ms);
+    }
     document.addEventListener('click', (ev) => {
         if (Date.now() - _screenShownAt >= _screenGuardMs) return;
-        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #one-hand-bar button') : null;
+        const t = ev.target && ev.target.closest ? ev.target.closest('#result-screen.active button, #result-screen.active a, #result-screen.active summary, #question-screen.active .btn-yes, #question-screen.active .btn-no, #question-screen.active #btn-under2, #one-hand-bar button') : null;
         if (!t || !ev.isTrusted) return;
         ev.preventDefault(); ev.stopPropagation();
     }, true);
     function showScreen(id) {
-        if (document.body.dataset.screen !== id) { _screenShownAt = Date.now(); _screenGuardMs = id === 'result-screen' ? 800 : 0; }
+        if (document.body.dataset.screen !== id) {
+            _screenShownAt = Date.now(); _screenGuardMs = (id === 'result-screen' || id === 'question-screen') ? TAP_GUARD_MS : 0;
+            if (_screenGuardMs) tapWait(_screenGuardMs); else { clearTimeout(_tapWaitTimer); document.body.classList.remove('tap-wait'); }
+        }
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         $(id).classList.add('active');
         document.body.dataset.screen = id;
@@ -3766,7 +3791,7 @@
         if (tool === 'MITT' && userRole !== 'HCP') tool = 'TST'; // MITT is for clinicians at the casualty clearing station
         pendingCorrectionUid = null; // corrections start only from "Change last answer"
         currentTool = tool;
-        lastTriageTool = tool;
+        if (!pendingReTriageUid) lastTriageTool = tool;   // v0.28.0: one "MITT this patient now" no longer moves the next new casualty onto MITT
         stepHistory = [];
         measuredVals = {};
         currentLogIndex = -1; // a new triage never edits the previously open record
@@ -3789,18 +3814,22 @@
         }
     }
     async function submitManualId() {
-        const val = $('manual-id-input').value.trim();
+        // v0.28.0: typed numbers are tidied the same way as scanned ones (capitals, single spaces) and matched
+        // ignoring spaces, so "T1234", "t1234" and "T 1234" are one casualty, not three.
+        const val = cleanTagCode($('manual-id-input').value);
         if (!val) { showToast('Please enter an ID'); return; }
-        const existing = incidentLog.find(e => e.id === val);
+        $('manual-id-input').value = val;
+        const squash = x => String(x || '').replace(/\s+/g, '').toUpperCase();
+        const existing = incidentLog.find(e => e.id === val) || incidentLog.find(e => squash(e.id) === squash(val));
         if (existing) {
-            const again = await inAppConfirm({ title: `${val} already exists`, message: `This ID belongs to a patient already on this device (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME patient? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same patient — re-triage', cancelLabel: 'Different patient — re-enter ID' });
+            const again = await inAppConfirm({ title: `${existing.id} already exists`, message: `This ID belongs to a patient already on this device (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME patient? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same patient — re-triage', cancelLabel: 'Different patient — re-enter ID' });
             if (!again) { $('manual-id-input').focus(); return; }
             const rt = MITTLib.canReTriage(userRole, existing.category);
             if (!rt.ok) { $('manual-id-modal').style.display = 'none'; showBlockingError('Clinician needed', rt.why); return; }
             pendingReTriageUid = existing.uid;
             logAudit('RETRIAGE_STARTED', existing.id, `Manual ID matched existing record. Prev category: ${catShort(existing.category)}`, Date.now(), { uid: existing.uid });
         }
-        currentPatientId = val;
+        currentPatientId = existing ? existing.id : val;
         $('manual-id-modal').style.display = 'none';
         startFlow();
     }
@@ -3813,6 +3842,14 @@
         if (!pendingReTriageUid && !pendingCorrectionUid) ls('mit_triage_open', JSON.stringify({ id: currentPatientId, tool: currentTool, at: Date.now() }));
         setText('q-patient-id', currentPatientId);
         setText('question-header', `${currentTool} assessment`);
+        // v0.28.0: a question about a casualty who already has a record says so. Before, only the small ID differed
+        // from a new casualty's first question, and the next casualty's answers could overwrite the last record.
+        const ctx = $('q-context');
+        const prevIdx = pendingCorrectionUid ? indexByUid(pendingCorrectionUid) : pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
+        if (ctx) {
+            if (prevIdx > -1) { ctx.textContent = `${pendingCorrectionUid ? 'Changing the last answer for' : 'Re-triage of'} ${incidentLog[prevIdx].id} (now ${catShort(incidentLog[prevIdx].category)}). Not a new casualty.`; ctx.style.display = 'block'; }
+            else { ctx.textContent = ''; ctx.style.display = 'none'; }
+        }
         const flow = flowFor(currentTool);
         loadStep(startStepId ? flow.find(s => s.id === startStepId) : flow[0]);
         showScreen('question-screen');
@@ -4244,13 +4281,15 @@
         commitDirtyFields('Patient panel closed');
         $('patient-more').classList.remove('open');
     }
-    // YES / NO taps: a second tap within 0.4 s is ignored, so a double tap cannot also answer the next question
-    // (the buttons stay in the same place from question to question).
+    // YES / NO taps: a second tap within 0.8 s is ignored, so a double tap or a "did that work?" second tap cannot
+    // also answer the next question (the buttons stay in the same place from question to question). It was 0.4 s
+    // until v0.28.0: two NO taps 0.45 s apart skipped "Talking?" and recorded Not Breathing (committee review).
     let _lastAnswerTap = 0;
     async function answerTap(answer) {
         const now = Date.now();
-        if (now - _lastAnswerTap < 400) return;
+        if (now - _lastAnswerTap < TAP_GUARD_MS) return;
         _lastAnswerTap = now;
+        tapWait(TAP_GUARD_MS);
         // A breathing rate or pulse typed or counted on this question that points the other way is checked before the
         // answer is taken (v0.22.1: RR 30 + YES and HR 140 + NO gave P2 with "Measured: RR 30, HR 140" on the record).
         const stepId = $('question-screen').dataset.stepId;
@@ -5910,6 +5949,7 @@
         const box = $('home-alerts');
         if (!box) return;
         clearChildren(box);
+        try { renderToolButtons(); } catch (e) {}   // the buttons name a waiting re-triage (v0.28.0)
         // v0.23.0: two lines for everyone, a proper close button, and it goes by itself after the first triage.
         if (!coachDone() && !(typeof CMD !== 'undefined' && CMD.cfg && CMD.cfg.commander)) box.appendChild(el('div', { className: 'alert-card info coach-card', id: 'home-coach', onclick: dismissCoach }, [
             el('button', { type: 'button', className: 'coach-close', id: 'home-coach-close', 'aria-label': 'Hide this guide', text: '✕', onclick: (e) => { e.stopPropagation(); dismissCoach(); } }),
@@ -6123,9 +6163,11 @@
         try { commitDirtyFields('Clear'); } catch (e) {}
         const n = incidentLog.length;
         const real = !TRAINING && n > 0;
+        const unsent = (typeof CMD !== 'undefined' && cmdActive() && CMD.dirty && CMD.dirty.size) || 0;
+        const unsentWarn = unsent ? `⚠ ${unsent} casualt${unsent === 1 ? 'y has' : 'ies have'} NOT reached the commander yet and will be lost.\n\n` : '';
         const ok = await inAppConfirm(real
-            ? { title: 'Clear everything and start again?', message: `Removes all ${n} patient record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nIf this was a real incident, save the archive first (Patient log → Records & exports). Type CLEAR to go ahead.`, okLabel: 'Clear everything', danger: true, requireText: 'CLEAR' }
-            : { title: 'Clear everything and start again?', message: n ? `Removes all ${n} ${TRAINING ? 'practice ' : ''}patient record(s) from this phone and starts fresh. Your name, role and settings stay.` : 'Starts fresh on this phone. Your name, role and settings stay.', okLabel: 'Clear and restart', danger: true });
+            ? { title: 'Clear everything and start again?', message: `${unsentWarn}Removes all ${n} patient record(s), the audit trail and METHANE reports from this phone, and stops live sharing. Your name, role and settings stay.\n\nIf this was a real incident, save the archive first (Patient log → Records & exports). Type CLEAR to go ahead.`, okLabel: 'Clear everything', danger: true, requireText: 'CLEAR' }
+            : { title: 'Clear everything and start again?', message: n ? `${unsentWarn}Removes all ${n} ${TRAINING ? 'practice ' : ''}patient record(s) from this phone and starts fresh. Your name, role and settings stay.` : 'Starts fresh on this phone. Your name, role and settings stay.', okLabel: 'Clear and restart', danger: true });
         if (!ok) return;
         await wipeIncidentData('Cleared to start again');
     }
@@ -7002,6 +7044,20 @@
         if (!main || !other) return;
         const mitt = toolMode === 'MITT' && userRole === 'HCP';
         clearChildren(main); clearChildren(other);
+        // v0.28.0: while a re-triage is waiting for its tool, the two buttons name the casualty they will change.
+        // They used to read START TRIAGE as usual, and the next new casualty's answers overwrote the old record.
+        const rtIdx = pendingReTriageUid ? indexByUid(pendingReTriageUid) : -1;
+        main.classList.toggle('retriage', rtIdx > -1);
+        if (rtIdx > -1) {
+            const rid = incidentLog[rtIdx].id;
+            main.append('RE-TRIAGE ' + rid, el('br'), el('span', { text: (mitt ? 'with MITT' : 'with TST') + ' (changes that record)' }));
+            main.onclick = () => initiateTriage(mitt ? 'MITT' : 'TST');
+            other.append('Re-triage ' + rid + (mitt ? ' with TST' : ' with MITT'), el('br'), el('span', { style: 'font-size:0.9rem; font-weight:normal;', text: 'New casualty instead? Tap "Cancel re-triage" above' }));
+            other.onclick = () => initiateTriage(mitt ? 'TST' : 'MITT');
+            other.style.display = userRole === 'HCP' ? 'block' : 'none';
+            main.classList.toggle('mitt-main', mitt);
+            return;
+        }
         main.append('START TRIAGE', el('br'), el('span', { text: mitt ? 'MITT (major incident triage tool)' : userRole === 'HCP' ? 'Ten Second Triage (TST)' : 'Simple yes/no questions' }));
         main.onclick = () => initiateTriage(mitt ? 'MITT' : 'TST');
         other.append(mitt ? 'TST triage' : 'MITT triage', el('br'), el('span', { style: 'font-size:0.9rem; font-weight:normal;', text: mitt ? 'Ten Second Triage, if needed' : 'Clinicians, when directed' }));
@@ -7152,7 +7208,8 @@
     }
     async function cmdStop() {
         if (!cmdActive()) return;
-        const ok = await inAppConfirm({ title: 'Leave the incident?', message: `This phone stops sending to the commander. Records already sent stay on the commander screen until the incident expires or is ended. Other phones are not affected.`, okLabel: 'Leave the incident' , cancelLabel: 'Stay in the incident' });
+        const unsent = (CMD.dirty && CMD.dirty.size) || 0;
+        const ok = await inAppConfirm({ title: 'Leave the incident?', danger: unsent > 0, message: `${unsent ? `⚠ ${unsent} casualt${unsent === 1 ? 'y has' : 'ies have'} NOT reached the commander yet. If you leave now the commander will never get ${unsent === 1 ? 'it' : 'them'} from this phone.\n\n` : ''}This phone stops sending to the commander. Records already sent stay on the commander screen until the incident expires or is ended. Other phones are not affected.`, okLabel: 'Leave the incident' , cancelLabel: 'Stay in the incident' });
         if (!ok) return;
         cmdStopLocal('Stopped live sharing from this phone');
         showToast('This phone has left the incident.');
