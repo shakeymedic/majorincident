@@ -3592,7 +3592,7 @@ async function test(name, fn) {
         const link = `${url}#code=${inc.code}&pin=${inc.pin}&as=p0`;
         for (const training of [false, true]) {
             const ctx = await browser.newContext({ serviceWorkers: 'block', geolocation: { latitude: 53.4808, longitude: -2.2426, accuracy: 8 }, permissions: ['geolocation'] });
-            if (training) await ctx.addInitScript(() => { localStorage.setItem('mit_training', '1'); });
+            if (training) await ctx.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('mit_training', '1'); });
             const V = await ctx.newPage();
             V.on('pageerror', e => errors.push(`DemoLink: ${e.message}`));
             V.on('request', r => { if (r.url().includes('/api/')) api.push(r.url()); });

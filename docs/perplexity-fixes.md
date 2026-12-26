@@ -1,6 +1,8 @@
 # Fixes for the second-opinion reviews (EM Evidence, Major Incident Triage)
 
-26 December 2026. Starting point: v0.29.0, revision `6277972`. Nothing has been committed, pushed, merged or deployed.
+26 December 2026. Starting point: v0.29.0, revision `6277972`.
+
+This session committed, pushed, merged and deployed nothing. Another session working in the same folder committed these changes locally at 08:29 UTC (`0738f8f`), before the last browser test run. That commit holds an unfinished copy of this report and misses one later correction to `tests/e2e.js` (test S01). The app code is the same.
 
 This covers every finding in `docs/perplexity-review-astra.md` (F01 to F13) and `docs/perplexity-security-neon.md` (1 to 13, written here as S01 to S13).
 
@@ -74,7 +76,22 @@ This covers every finding in `docs/perplexity-review-astra.md` (F01 to F13) and 
 
 ## Tests and build
 
-@@RESULTS@@
+Final run on the finished code, 26 December 2026:
+
+| Check | Before the fixes | After the fixes |
+|---|---|---|
+| `tests/lib.test.js` | 164 passed | 173 passed, 0 failed |
+| `tests/incident-core.test.js` | 79 passed | 83 passed, 0 failed |
+| `tests/firestore-store.test.js` | 7 and 79 passed | 8 and 83 passed, 0 failed |
+| `tests/load.test.js` | Passed | Passed |
+| `tests/syntax-compat.js` (older iPhones) | Passed | Passed |
+| Inline script check from the GitHub workflow | Not run | Passed |
+| `tests/e2e.js` (browser) | 144 passed | 153 passed, 0 failed |
+
+- **New tests:** all 23 new tests were also run on the original code, and each one failed there.
+- **Existing tests:** one in `tests/incident-core.test.js` was updated to send the commander's access key, as the app does (S02).
+- **Build:** the site has no build step (`netlify.toml` only prints "no build step"), so there was nothing to build.
+- **Browser used:** the installed Google Chrome, because the browser version pinned by the project was not on this machine.
 
 ## Not checked
 
