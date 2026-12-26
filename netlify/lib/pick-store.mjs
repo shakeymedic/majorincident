@@ -1,5 +1,7 @@
 // Chooses where the incident commander data is kept. Firestore (UK, London) once its three settings are in the
-// Netlify environment; Netlify Blobs until then, so the site keeps working while the switch is set up.
+// Netlify environment; Netlify Blobs when none of them is set, so the site keeps working while the switch is set up.
+// Some but not all of them set is a mistake (a key change half done, a misspelt name): that stops with an error instead
+// of quietly moving incident data out of the UK, where no incident already running could be found either.
 // The function files pass in firestore-store.js themselves: this file is bundled into each function, so a
 // require() here would resolve from netlify/functions/, not from this folder.
 import { getStore } from '@netlify/blobs';
@@ -22,5 +24,8 @@ function blobStore() {
 export function pickStore(firestore, env = process.env) {
     const cfg = firestore.firestoreConfig(env);
     if (cfg) return { store: firestore.firestoreFromConfig(cfg), name: 'firestore' };
+    const names = ['FIRESTORE_PROJECT_ID', 'FIRESTORE_CLIENT_EMAIL', 'FIRESTORE_PRIVATE_KEY'];
+    const missing = names.filter(n => !String(env[n] || '').trim());
+    if (missing.length < names.length) throw new Error('Firestore settings incomplete, missing: ' + missing.join(', '));
     return { store: blobStore(), name: 'netlify-blobs' };
 }

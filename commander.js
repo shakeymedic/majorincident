@@ -33,7 +33,10 @@ function loadCfg() {
     if (h && h.length === 6) $('in-code').value = h;
     if (h && h.length === 6 && cfg && cfg.code && cfg.code !== h) cfg = null; // a link to another incident wins over this tab's saved sign-in
     // Opened on the phone that is sharing (same site, same browser): sign in with that phone's own code and PIN.
-    if (!cfg) {
+    // Not after Sign out: the next person at a shared screen must type the PIN (until this tab is closed or signed in).
+    let signedOut = false;
+    try { signedOut = sessionStorage.getItem('mit_commander_out') === '1'; } catch (e) {}
+    if (!cfg && !signedOut) {
         try {
             ['mit_commander', 'trn_mit_commander'].forEach(k => {
                 if (cfg) return;
@@ -49,7 +52,7 @@ function loadCfg() {
     wallRequested = wall;
     if (cfg && cfg.code) { $('in-code').value = cfg.code; $('in-pin').value = cfg.pin || ''; }
 }
-function saveCfg() { try { sessionStorage.setItem('mit_commander', JSON.stringify(cfg)); } catch (e) {} }
+function saveCfg() { try { sessionStorage.setItem('mit_commander', JSON.stringify(cfg)); sessionStorage.removeItem('mit_commander_out'); } catch (e) {} }
 // Headers for every request: the PIN, plus the incident key the server handed back after the first good PIN
 // (it lets this screen through the incident-wide wrong-PIN lock-out that strangers' guesses can trigger).
 function hdrs(json) { const h = { 'x-incident-pin': cfg.pin }; if (cfg.key) h['x-incident-key'] = cfg.key; if (json) h['Content-Type'] = 'application/json'; return h; }
@@ -73,10 +76,11 @@ function signIn() {
     saveCfg();
     start();
 }
-function signOut() {
+function signOut(byHand) {
     if (demo) { demo = null; firstFit = true; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('training-banner').textContent = 'TRAINING INCIDENT — practice data, not real patients'; }
     cfg = null; data = null; etag = ''; knownSeq = ''; syncVer = ''; syncCursor = 0;
-    try { sessionStorage.removeItem('mit_commander'); } catch (e) {}
+    try { sessionStorage.removeItem('mit_commander'); if (byHand) sessionStorage.setItem('mit_commander_out', '1'); } catch (e) {}
+    if (document.body.classList.contains('wall')) setWall(false);   // the wall display hides the sign-in card
     $('btn-people').style.display = 'none'; closePeople(); peopleAuto = false;
     if (timer) clearTimeout(timer);
     $('dash').classList.add('hidden'); $('signin').classList.remove('hidden'); $('btn-signout').style.display = 'none'; $('btn-fs').style.display = 'none'; $('btn-start-page').style.display = 'none'; $('btn-sound').style.display = 'none'; $('btn-print').style.display = 'none'; $('btn-sound-unlock').style.display = 'none';
@@ -286,7 +290,7 @@ async function refreshNow() {
         if (r.status === 401 || r.status === 404 || r.status === 410 || r.status === 429) {
             let msg = 'Could not open this incident.', why = '';
             try { const j = await r.json(); msg = j.message || msg; why = j.error || ''; } catch (e) {}
-            if (!data) { signOut(); $('signin').classList.remove('hidden'); $('signin-error').textContent = msg; $('signin-error').classList.remove('hidden'); return; }
+            if (!data) { signOut(false); $('signin').classList.remove('hidden'); $('signin-error').textContent = msg; $('signin-error').classList.remove('hidden'); return; }
             const gone = r.status === 404 || r.status === 410;
             // The server says whether it was ended or expired; an ended incident was labelled "expired" (v0.19.7 stress test).
             setStatus('bad', r.status === 410 ? (why === 'expired' ? 'Incident expired' : 'Incident ended') : r.status === 404 ? 'Incident ended' : 'Access refused');
@@ -1338,7 +1342,7 @@ function exportCsv() {
 // ---------- Clicks, changes and keys: one listener each, no inline handlers ----------
 const ACTIONS = {
     addPeople, closePeople, copySitrep, refreshNow, toggleWall, toggleFullscreen, toggleSound, unlockSound, printSummary, signIn,
-    signOut: async () => { if (demo || await ask({ title: 'Sign out of this screen?', message: 'You need the incident code and PIN to come back. The incident carries on.', okLabel: 'Sign out', cancelLabel: 'Stay' })) signOut(); },
+    signOut: async () => { if (demo || await ask({ title: 'Sign out of this screen?', message: 'You need the incident code and PIN to come back. The incident carries on.', okLabel: 'Sign out', cancelLabel: 'Stay' })) signOut(true); },
     fitMap, exportCsv, startMarking,
     showPatientOnMap, closePatient, addHospitalRow, toggleAlerts,
     exportFile: (t) => exportFile(t.getAttribute('data-arg')),

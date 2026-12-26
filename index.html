@@ -525,6 +525,8 @@
     .triage-tag.voided { opacity: 0.55; }
     tr.voided { opacity: 0.75; }
     .modal-actions.stay { position:sticky; bottom:-25px; background:var(--card-bg); padding:10px 0 25px; margin-bottom:-25px; z-index:1; box-shadow:0 -8px 8px -8px rgba(0,0,0,0.35); }
+    /* On a short screen the pinned buttons would cover the bottom of the QR code, and a covered code cannot be scanned. */
+    @media (max-height: 580px), (max-height: 660px) and (max-width: 340px) { #all-transfer-modal .modal-actions.stay { position:static; margin-bottom:0; padding-bottom:0; box-shadow:none; } }
     .modal-box {
         background: var(--card-bg); padding: 25px; border-radius: 12px; width: 90%; max-width: 500px; color: var(--text-color);
         box-shadow: 0 10px 25px rgba(0,0,0,0.5);
@@ -2446,10 +2448,10 @@
             <div class="input-group"><label for="m-acc">A - Access</label><input type="text" id="m-acc"></div>
             <div class="input-group">
                 <label for="m-num">N - Number of Casualties</label>
-                <div style="display:flex; gap:10px;">
-                    <input type="text" id="m-num" style="flex:1;">
-                    <button class="btn btn-secondary" style="width:auto; padding:0 10px; margin:0;" onclick="autoFillCasualties()">Auto-Fill</button>
-                    <button class="btn btn-secondary" style="width:auto; padding:0 10px; margin:0;" onclick="toggleTally()" aria-expanded="false" id="btn-tally" title="Rough count before triage">🧮 Count</button>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <textarea id="m-num" rows="3" style="flex:1 1 100%;"></textarea>
+                    <button class="btn btn-secondary" style="flex:1; padding:0.55rem 10px; margin:0;" onclick="autoFillCasualties()">Auto-Fill</button>
+                    <button class="btn btn-secondary" style="flex:1; padding:0.55rem 10px; margin:0;" onclick="toggleTally()" aria-expanded="false" id="btn-tally" title="Rough count before triage">🧮 Count</button>
                 </div>
                 <div id="tally-box" style="display:none; margin-top:6px;">
                     <small>Rough count before triage: tap once per casualty you can see.</small>
@@ -2540,7 +2542,7 @@
     // A demo phone on a shared computer (index.html#sim=N, sim-shim.js) has its own database as well as its own storage.
     const SIM = window.MITT_SIM || 0;
     const DB_NAME = SIM ? `MITT_SIM${SIM}_DB` : TRAINING ? 'MITT_TRAINING_DB' : 'MITT_DB';
-    const TRAINING_SEPARATE_KEYS = new Set(['mit_patient_counter', 'mit_methane', 'mit_ccs_location', 'mit_chunk_store', 'mit_sent_transfers', 'mit_incident_code', 'mit_commander', 'mit_tally', 'mit_triage_open', 'mit_device_keys']);
+    const TRAINING_SEPARATE_KEYS = new Set(['mit_patient_counter', 'mit_methane', 'mit_ccs_location', 'mit_chunk_store', 'mit_sent_transfers', 'mit_incident_code', 'mit_commander', 'mit_tally', 'mit_triage_open', 'mit_device_keys', 'mit_active_copy']);
     // Name, role, sector and ID prefix: training starts with the real-use values but keeps its own changes (the demo sets
     // them to the phone you play), so nothing typed in training is carried back into real use.
     const TRAINING_INHERIT_KEYS = new Set(['mit_triager', 'mit_device_prefix', 'mit_sector', 'mit_user_role']);
@@ -2648,6 +2650,19 @@
     let auditLoaded = false;
     let pendingAudit = [];
     const FALLBACK_KEY = TRAINING ? 'mit_fallback_state_training_v1' : 'mit_fallback_state_v1';
+    let _fallbackToClear = false; // backup records brought back, but the database has not confirmed holding them yet
+    // Only the copy of the app opened last may save: an older tab or window holds an older log, and saving it would wipe
+    // out casualties added since. The mark is in localStorage because it must be checked in the same step as the write
+    // (a page that is closing gets no second step).
+    const COPY_ID = MITTLib.makeUid();
+    let _copyMarked = false, _saveRefused = false;
+    function claimStorage() { ls('mit_active_copy', COPY_ID); _copyMarked = ls('mit_active_copy') === COPY_ID; }
+    function isStaleCopy() { return _copyMarked && ls('mit_active_copy') !== COPY_ID; }
+    function showStaleCopy() {
+        setStorageBanner('Major Incident Triage is open in another tab or window on this phone, and that copy is the one being saved. Nothing you do in this copy is saved. Close this copy, or reload it to carry on here.', 'other-copy');
+    }
+    // Back in an older copy with nothing refused: load the latest log and carry on here.
+    function refreshStaleCopy() { if (dbReady && !_wiped && !_saveRefused && document.visibilityState === 'visible' && isStaleCopy()) location.reload(); }
 
     // The red banner can carry more than one warning at once (backup storage, a failed save, another copy open),
     // each under its own key, so one never overwrites or clears another.
@@ -2664,9 +2679,11 @@
             b.appendChild(document.createTextNode('⚠ ' + _bannerMsgs[k] + ' '));
         });
         if (keys.some(k => k !== 'other-copy')) b.appendChild(el('button', { text: 'Export archive now', onclick: () => downloadArchive() }));
+        if (_bannerMsgs['other-copy'] && isStaleCopy()) b.appendChild(el('button', { text: 'Reload this copy', onclick: () => location.reload() }));
         b.classList.add('show');
     }
     function openDatabase() {
+        claimStorage();   // before reading, so nothing an older copy saves can land after the log is read
         let settled = false;
         const fail = (why) => {
             if (settled) return; settled = true;
@@ -2708,12 +2725,30 @@
         early.forEach(r => { if (!incidentLog.some(x => x.uid === r.uid)) incidentLog.push(r); });
         // A session that ran on backup browser storage (database slow or blocked) saved its patients under
         // FALLBACK_KEY only. Bring any the database does not hold back in, so they are not left invisible.
-        let recovered = 0;
+        let recovered = 0, recoveredOther = 0;
         if (storageMode === 'indexeddb') {
             const fb = lsJSON(FALLBACK_KEY, null);
             const fbRecs = fb && Array.isArray(fb.incidentLog) ? MITTLib.migrateLegacyRecords(fb.incidentLog, { now: Date.now() }).records : [];
-            fbRecs.forEach(r => { if (r && r.uid && !incidentLog.some(x => x.uid === r.uid)) { incidentLog.push(r); recovered++; } });
-            if (fb) ls(FALLBACK_KEY, null);
+            fbRecs.forEach(r => {
+                if (!r || !r.uid) return;
+                const i = incidentLog.findIndex(x => x.uid === r.uid);
+                if (i === -1) { incidentLog.push(r); recovered++; return; }
+                // In both places: join them by the hand-over rules, so neither copy's changes are lost.
+                if (MITTLib.canonicalJSON(r) === MITTLib.canonicalJSON(incidentLog[i])) return;
+                incidentLog[i] = MITTLib.mergePatientRecordsDetailed(incidentLog[i], r, { sender: 'backup storage on this phone', recordVersion: r._rev }).record;
+                recovered++;
+            });
+            // The reports, wipe records and audit rows of that session come back too. Its audit rows are a chain of their
+            // own, so they are kept beside this phone's chain, marked with where they came from.
+            const list = (a) => Array.isArray(a) ? a : [];
+            const joined = (a, b, key) => { const seen = new Set(list(a).map(key)); return list(a).concat(list(b).filter(x => x && !seen.has(key(x)))).sort((x, y) => key(x) - key(y)); };
+            if (fb) {
+                got.methaneHistory = joined(got.methaneHistory, fb.methaneHistory, m => m.timestamp);
+                got.wipeHistory = joined(got.wipeHistory, fb.wipeHistory, w => w.at);
+                got.importedAudit = MITTLib.mergeImportedAudit(MITTLib.mergeImportedAudit(list(got.importedAudit), list(fb.importedAudit)).list, list(fb.auditLog), 'backup storage on this phone').list;
+                recoveredOther = list(fb.methaneHistory).length || list(fb.auditLog).length;
+                _fallbackToClear = true;   // removed once the database holds everything (saveState)
+            }
         }
         methaneHistory = Array.isArray(got.methaneHistory) ? got.methaneHistory : [];
         importedAudit = Array.isArray(got.importedAudit) ? got.importedAudit : [];
@@ -2726,7 +2761,7 @@
         auditLog = storedAudit;
         auditLoaded = true;
         dbReady = true;
-        if (recovered) pendingAudit.push({ action: 'FALLBACK_RECOVERED', patientId: '-', details: `${recovered} record${recovered === 1 ? '' : 's'} saved while the device database was unavailable ${recovered === 1 ? 'was' : 'were'} brought back into the database.`, sysTime: Date.now() });
+        if (recovered || recoveredOther) pendingAudit.push({ action: 'FALLBACK_RECOVERED', patientId: '-', details: `${recovered} record${recovered === 1 ? '' : 's'} saved while the device database was unavailable ${recovered === 1 ? 'was' : 'were'} brought back into the database${recoveredOther ? ', with that session\'s METHANE reports and audit rows' : ''}.`, sysTime: Date.now() });
         renderHospitalDatalist();
         setTimeout(cmdInit, 0);
         migrated.events.forEach(ev => logAudit(ev.action, ev.patientId, ev.details, Date.now()));
@@ -2762,6 +2797,13 @@
     let _wiped = false;   // set by the full reset: nothing may be written back while the app reloads
     function saveState() {
         if (_wiped) return Promise.resolve(false);
+        if (isStaleCopy()) {
+            _saveRefused = true;
+            setText('save-status', ' • NOT SAVED');
+            showStaleCopy();
+            announce('Not saved. The app is open in another tab or window.', true);
+            return Promise.resolve(false);
+        }
         cmdScanChanges();
         ls('mit_patient_counter', patientCounter);
         ls('mit_triager', triagerName);
@@ -2778,7 +2820,7 @@
             // connection while the app is in the background ("Connection to Indexed Database
             // server lost"), after which every write fails until the connection is reopened.
             return _idbWrite(payload).catch(err => _reopenDatabase().then(() => _idbWrite(payload)).catch(err2 => { throw err2 || err; }))
-                .then(() => { markSaved(); return true; })
+                .then(() => { if (_fallbackToClear) { _fallbackToClear = false; ls(FALLBACK_KEY, null); } markSaved(); return true; })
                 .catch(e => { saveFailed((e && e.message) || 'write aborted'); return false; });
         }
         try { localStorage.setItem(FALLBACK_KEY, JSON.stringify(payload)); markSaved(); return Promise.resolve(true); }
@@ -2883,9 +2925,11 @@
     function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') { if (ls('mit_wakelock') !== 'false') requestWakeLock(); }
-        else { try { commitDirtyFields('App hidden'); } catch (e) {} saveState(); }
+        else { try { commitDirtyFields('App hidden'); } catch (e) {} if (!isStaleCopy()) saveState(); }
+        refreshStaleCopy();
     });
-    window.addEventListener('pagehide', () => { try { commitDirtyFields('App closing'); } catch (e) {} saveState(); });
+    window.addEventListener('focus', refreshStaleCopy);
+    window.addEventListener('pagehide', () => { try { commitDirtyFields('App closing'); } catch (e) {} if (!isStaleCopy()) saveState(); });
 
     function triggerHaptic(type) {
         if (!navigator.vibrate) return;
@@ -5199,6 +5243,7 @@
     function qrContentHash(entry) {
         const d = buildPatientPayload(entry).d;
         ['hs', 'ha', 'ht', 'up', 'ft'].forEach(k => { delete d[k]; });
+        [d.l, d.il].concat(d.lh || []).forEach(l => { if (l) delete l.ag; });   // a position's age moves with the clock
         return MITTLib.fnv1a(MITTLib.canonicalJSON(d));
     }
     function reshowLastPatientQr() { closeHandoverFlow(); generatePatientQR(); }
@@ -5707,11 +5752,14 @@
         if (c.field === 'notes') return 'Notes: incoming notes added';
         if (c.field === 'interventions' || c.field === 'injuries' || c.field === 'location') return `${c.field}: ${c.to}`;
         if (c.field === 'lastReassessed') return `Reassessment: ${fmtTime(c.to)}`;
-        return `${c.field}: ${v(c.from)} → ${v(c.to)}`;
+        const label = { atCcs: 'At the casualty clearing station', tod: 'Time of death', tool: 'Triage tool', triager: 'Triaged by' }[c.field] || c.field;
+        return `${label}: ${v(c.from)} → ${v(c.to)}`;
     }
     function renderConflictChoice(c) {
         const name = 'res-' + c.field;
         const show = (x) => c.field === 'category' ? catShort(x) : x;
+        // Nothing to choose: both allergy records are kept, and the casualty is flagged until someone has checked.
+        if (c.field === 'allergies') return el('div', { className: 'conflict-row' }, [el('strong', { text: `⚠ ${c.why}` }), el('div', { text: `This phone: ${c.local}` }), el('div', { text: `Incoming: ${c.incoming}` })]);
         // The same rule as changing the category by hand (v0.19.7 stress test): a non-clinician cannot pick a less
         // urgent incoming category, or one into or out of Not breathing, Dead or P1 Hold.
         const perm = c.field === 'category' ? MITTLib.canChangeCategory(userRole, c.local, c.incoming) : { ok: true };
@@ -5742,7 +5790,7 @@
             const perm = MITTLib.canChangeCategory(userRole, local.category, data.category);
             if (!perm.ok) { showBlockingError('Clinician decision', perm.why); return; }
         }
-        _commitImport({ resolutions });
+        return _commitImport({ resolutions });
     }
     function auditMergeReport(id, uid, res, sender, how) {
         if (res.changes.length) logAudit('IMPORT_FIELDS_UPDATED', id, `From ${sender} (${how}): ${res.changes.map(describeChange).join('; ')}`, Date.now(), { uid });
@@ -5751,7 +5799,7 @@
         const cat = res.changes.find(c => c.field === 'category');
         if (cat && MITTLib.categoryWorsened(cat.from, cat.to)) logAudit('DETERIORATION', id, `Worsened ${catShort(cat.from)} -> ${catShort(cat.to)} (received from ${sender})`, Date.now(), { uid });
     }
-    function _commitImport({ resolutions, mergeIntoUid } = {}) {
+    async function _commitImport({ resolutions, mergeIntoUid } = {}) {
         const { data, meta, match, wrapper } = _pendingImport;
         const sender = meta.sender || data.triager || 'Unknown';
         let target;
@@ -5790,15 +5838,25 @@
         if (MITTLib.isCcsLabel(currentSector) && !target.evacuated) markAtCcs(target, `received by ${triagerName || 'this phone'} at the casualty clearing station`);
         _pendingImport = null;
         $('preview-modal').style.display = 'none';
-        saveState(); updateDashboard();
+        updateDashboard();
         if (wrapper && wrapper.t === 'MIT_SERVER') {
+            saveState();
             // Copied from the server, not handed over in person: there is no sender standing by to scan an ACK.
             logAudit('SERVER_PICKUP', target.id, `Record copied from the commander server (incident ${CMD.cfg ? CMD.cfg.code : '?'}), first sent by phone ${wrapper.from || '?'}`, Date.now(), { uid: target.uid });
             showToast(`${target.id} loaded from the other phone`);
             editEntryByUid(target.uid);
             return;
         }
-        showAckQR(target, wrapper && wrapper.h, meta.recordVersion, data.id);
+        if (await savedBeforeConfirming('1 casualty')) showAckQR(target, wrapper && wrapper.h, meta.recordVersion, data.id);
+    }
+    // The sender stops its reminders when it scans the confirmation, so it is only shown once the casualties are stored.
+    // Accepting the same code again is safe: they are matched by their permanent identity, not added twice.
+    async function savedBeforeConfirming(what) {
+        while (!(await saveState())) {
+            const again = await inAppConfirm({ title: 'Not saved: hand over not confirmed', message: `This phone could not store ${what}. The sender must keep looking after ${/^1 /.test(what) ? 'this casualty' : 'these casualties'}: tell them now.\n\nTap Try again. If it still fails, stop here, export an archive from the red bar, and have the sender show the code again once this phone is saving.`, okLabel: 'Try again', cancelLabel: 'Stop, do not confirm', danger: true });
+            if (!again) { logAudit('HANDOVER_NOT_CONFIRMED', '-', `Could not store ${what}; no confirmation code shown`, Date.now()); return false; }
+        }
+        return true;
     }
     // A casualty this phone handed over has come back: the care, and the reassessment timer, are here again.
     function handedBack(rec, sender) { if (/^accepted/.test(rec.handoverState || '')) { rec.handoverState = 'received'; rec.receivedFrom = sender; rec.receivedAt = Date.now(); } }
@@ -5823,11 +5881,10 @@
             if (!picked) { showToast('Select a casualty to merge into'); $('dup-warn-modal').style.display = 'flex'; return; }
             const idx = incidentLog.findIndex(e => e.uid === picked.value || e.id === picked.value);
             if (idx === -1) { showBlockingError('Casualty not found', 'That casualty is no longer on this phone. Nothing was imported.'); _pendingImport = null; return; }
-            _commitImport({ mergeIntoUid: incidentLog[idx].uid });
-            return;
+            return _commitImport({ mergeIntoUid: incidentLog[idx].uid });
         }
         logAudit('DUPLICATE_WARNING_OVERRIDDEN', _pendingImport.data.id, `Kept as separate patient despite similarity to ${_dupCandidates.slice(0, 3).map(c => c.candidate.id).join(', ')}`, Date.now());
-        _commitImport({});
+        return _commitImport({});
     }
 
     // ---------- ACKs ----------
@@ -6003,7 +6060,7 @@
     }
     function _registerSentTransfer(t, req, kind) {
         const scope = req.scope, records = req.records, includeAudit = req.includeAudit;
-        sentTransfers[t.transferId] = { uids: records.map(r => r.uid), ids: records.map(r => r.id), payloadHash: t.payload.h, count: records.length, at: Date.now(), scope };
+        sentTransfers[t.transferId] = { uids: records.map(r => r.uid), ids: records.map(r => r.id), content: records.map(qrContentHash), payloadHash: t.payload.h, count: records.length, at: Date.now(), scope };
         Object.keys(sentTransfers).sort((a, b) => sentTransfers[b].at - sentTransfers[a].at).slice(20).forEach(k => delete sentTransfers[k]);
         ls('mit_sent_transfers', JSON.stringify(sentTransfers));
         logAudit('TRANSFER_GENERATED', '-', `${scopeLabel(scope)}: ${records.length} record(s) [${records.map(r => r.id).join(', ')}]; transfer ${t.transferId}; hash ${t.payload.h}; ${kind === 'file' ? 'transfer file' : `${t.totalChunks} QR(s); ${t.enc === 'z1' ? 'compressed' : 'uncompressed'}`}; audit ${includeAudit ? 'included' : 'not included'}`, Date.now());
@@ -6250,7 +6307,7 @@
             ]);
             const tagText = rep.action === 'merged' ? (rep.changes.length ? `Updates: ${rep.changes.map(describeChange).join('; ')}` : 'Already up to date') : rep.action === 'imported-renamed' ? 'ID clash — new ID' : 'New';
             row.appendChild(el('div', { className: 'qr-meta', style: 'text-align:left;', text: tagText }));
-            (rep.conflicts || []).forEach(c => row.appendChild(el('div', { className: 'qr-meta warn', style: 'text-align:left;', text: `⚠ ${c.field}: keeping ${c.field === 'category' ? catShort(c.local) : c.local}; incoming ${c.field === 'category' ? catShort(c.incoming) : c.incoming} flagged for review` })));
+            (rep.conflicts || []).forEach(c => row.appendChild(el('div', { className: 'qr-meta warn', style: 'text-align:left;', text: c.field === 'allergies' ? `⚠ ${c.why}: this phone "${c.local}", incoming "${c.incoming}"` : `⚠ ${c.field}: keeping ${c.field === 'category' ? catShort(c.local) : c.local}; incoming ${c.field === 'category' ? catShort(c.incoming) : c.incoming} flagged for review` })));
             list.appendChild(row);
         });
         _pendingBulkImport = r;
@@ -6262,7 +6319,7 @@
         _pendingBulkImport = null;
         $('bulk-receive-modal').style.display = 'none';
     }
-    function acceptBulkPreview() {
+    async function acceptBulkPreview() {
         const r = _pendingBulkImport;
         if (!r) { $('bulk-receive-modal').style.display = 'none'; return; }
         const sender = r.meta.sender || 'Unknown';
@@ -6287,9 +6344,10 @@
         logAudit('TRANSFER_ACCEPTED', '-', `Transfer ${r.meta.transferId || '-'} from ${sender}: ${plan.imported} new, ${plan.merged} merged, ${plan.collisions.length} renamed; ${auditAdded} audit rows stored; payload hash ${r.meta.payloadHash || '-'}`, Date.now());
         _pendingBulkImport = null;
         $('bulk-receive-modal').style.display = 'none';
-        saveState(); updateDashboard();
+        updateDashboard();
         refreshIfShowing(currentEntry());
         if ($('log-screen').classList.contains('active')) showLog();
+        if (!(await savedBeforeConfirming(nCasualties(r.data.length)))) return;
         // Transfer-level ACK so the sender knows exactly what arrived.
         const ack = MITTLib.buildTransferAckPayload(r.meta.transferId || '', r.meta.payloadHash || '', r.data.length, triagerName, { appVersion: APP_VERSION, device: deviceId, imported: plan.imported, merged: plan.merged });
         const text = MITTLib.toAsciiJSON(ack);
@@ -6308,18 +6366,22 @@
         const sent = sentTransfers[ack.tid];
         if (!sent) { logAudit('TRANSFER_ACK_UNMATCHED', '-', `Unknown transfer ${ack.tid} from ${ack.rcv}`, Date.now()); showAckResult(false, 'Not recorded', `This confirmation is for transfer ${ack.tid || '?'}, which this phone did not send recently. Nothing was changed.`); return; }
         const complete = ack.ph === sent.payloadHash && ack.n === sent.count;
-        sent.uids.forEach(uid => {
+        const changed = [];   // changed here after the codes were made: the receiver has the older version
+        sent.uids.forEach((uid, n) => {
             const i = indexByUid(uid); if (i === -1) return;
             const e = incidentLog[i];
-            e.handoverState = complete ? 'accepted' : 'accepted-outdated';
+            const same = sent.content ? qrContentHash(e) === sent.content[n] : (e.updatedAt || 0) <= sent.at + 1000;
+            if (!same) changed.push(e.id);
+            e.handoverState = complete && same ? 'accepted' : 'accepted-outdated';
             e.handoverTo = ack.rcv; e.handoverAt = Date.now();
             e.handoverLog = (e.handoverLog || []).concat([{ to: ack.rcv, device: ack.dev || '', at: Date.now(), by: triagerName, method: 'transfer-ack', transferId: ack.tid }]);
             touch(e, ['handoverTo']);
         });
-        logAudit(complete ? 'TRANSFER_CONFIRMED' : 'TRANSFER_CONFIRMED_MISMATCH', '-', `Transfer ${ack.tid}: receiver ${ack.rcv}${ack.dev ? ' device ' + ack.dev : ''} confirmed ${ack.n} record(s) (sent ${sent.count}); patients ${sent.ids.join(', ')}`, Date.now());
+        logAudit(complete ? 'TRANSFER_CONFIRMED' : 'TRANSFER_CONFIRMED_MISMATCH', '-', `Transfer ${ack.tid}: receiver ${ack.rcv}${ack.dev ? ' device ' + ack.dev : ''} confirmed ${ack.n} record(s) (sent ${sent.count}); patients ${sent.ids.join(', ')}${changed.length ? `; changed since the codes were made: ${changed.join(', ')}` : ''}`, Date.now());
         saveState();
         closeAllTransferModal();
-        if (complete) showAckResult(true, 'Transfer confirmed', `${ack.rcv} received all ${nCasualties(sent.count)} (${ack.imp || 0} new, ${ack.mrg || 0} updated on their phone).`);
+        if (complete && changed.length) showAckResult(false, `Receiver has an older version of ${nCasualties(changed.length)}`, `${ack.rcv} received all ${nCasualties(sent.count)}, but ${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ` and ${changed.length - 5} more` : ''} changed on this phone after the codes were made. This phone keeps the reminders for ${changed.length === 1 ? 'it' : 'them'}. Open ${changed.length === 1 ? 'the casualty' : 'each one'} and show the QR again.`);
+        else if (complete) showAckResult(true, 'Transfer confirmed', `${ack.rcv} received all ${nCasualties(sent.count)} (${ack.imp || 0} new, ${ack.mrg || 0} updated on their phone).`);
         else showAckResult(false, 'Transfer mismatch', `The receiver confirmed ${ack.n} record(s) but ${sent.count} were sent, or a different version. Send again.`);
     }
 
@@ -6685,6 +6747,7 @@
     }
     // Everything about the incident goes; the wipe itself stays on record (wipeHistory + the first entry of the new audit chain).
     async function wipeIncidentData(why, digest) {
+        if (isStaleCopy()) { showStaleCopy(); showBlockingError('Not cleared', 'The app is open in another tab or window, and that copy is the one being saved. Clear the casualties there, or reload this copy first.'); return; }
         const v = MITTLib.verifyAuditChain(auditLog);
         const summary = { at: Date.now(), atISO: MITTLib.isoWithOffset(Date.now()), by: triagerName, device: deviceId, records: incidentLog.length, auditEntries: auditLog.length, auditHeadHash: v.headHash, auditIntact: v.ok, archiveSha256: digest || '' };
         wipeHistory = wipeHistory.concat([summary]);
@@ -6695,6 +6758,7 @@
         // A copy left in backup browser storage (from any earlier fallback) would keep patient data on the phone.
         if (storageMode === 'indexeddb') ls(FALLBACK_KEY, null);
         patientCounter = 1; currentLogIndex = -1; cachedCcsLocation = null;
+        clearMethaneForm();   // saveState() keeps the draft on the form, so an old one would come back in the next exercise
         const ok = await saveState();
         if (!ok) { showBlockingError('Reset not saved', 'The device could not save the reset. Close and reopen the app.'); return; }
         try { sessionStorage.removeItem('mit_cmd_link_dismissed'); } catch (e) {}
@@ -6779,6 +6843,11 @@
     function readMethaneForm() {
         return { m: $('m-decl').value, e: $('m-loc').value, t: $('m-type').value, h: $('m-haz').value, a: $('m-acc').value, n: $('m-num').value, e_svc: $('m-svc').value };
     }
+    function clearMethaneForm() {
+        ['m-loc', 'm-type', 'm-haz', 'm-acc', 'm-num', 'm-svc'].forEach(id => { $(id).value = ''; });
+        $('m-decl').value = 'Standby';
+        _tallyLast = [];
+    }
     function showMethane() { tallyRender(); showScreen('methane-screen'); }
     function showMethaneHistory() {
         const list = $('methane-history-list');
@@ -6807,7 +6876,9 @@
         if (!(t.walking || t.lying || t.dead)) { showToast('Tap Walking, Lying or Dead? once for each casualty you can see first.'); return; }
         const line = MITTLib.roughCountText(t, Date.now());
         const f = $('m-num');
-        f.value = f.value && !/^Rough count/.test(f.value) ? line + '\n' + f.value : line;
+        // Only the generated text is replaced; anything typed before or after it stays.
+        const old = /Rough count, not yet triaged(?: at \d\d:\d\d)?: about \d+ \(walking \d+, lying \d+, apparently dead \d+\)/;
+        f.value = old.test(f.value) ? f.value.replace(old, line) : f.value ? line + '\n' + f.value : line;
         logAudit('ROUGH_COUNT', '-', line, Date.now());
         showToast('Rough count added to N. Save the report to send it.');
     }
@@ -7702,9 +7773,11 @@
         if (code.length !== 6 || pin.length !== 6) { showToast('The code is 6 letters or digits and the PIN is 6 digits.', { alert: true }); return false; }
         try {
             const sameIncident = CMD.cfg && CMD.cfg.code === code;
-            const r = await cmdFetch(`/api/incident/${encodeURIComponent(code)}/join`, { method: 'POST', pin, keys: false, body: { deviceId, triager: triagerName, app: APP_VERSION, keys: true, deviceKey: (sameIncident && CMD.cfg.deviceKey) || cmdKnownDeviceKey(code) || undefined } });
-            if (r.status !== 200) { showBlockingError('Could not join', r.body && r.body.message ? r.body.message : `Server replied ${r.status}.`); return false; }
-            if (!!r.body.training !== TRAINING) { showBlockingError('Training mismatch', r.body.training ? 'That incident is a training incident, and this phone is in real use. To join it, turn on Training mode at the top of ⚙ Settings, then join again.' : 'That incident is real, and this phone is in training mode. To join it, turn off Training mode at the top of ⚙ Settings, then join again.'); return false; }
+            const r = await cmdFetch(`/api/incident/${encodeURIComponent(code)}/join`, { method: 'POST', pin, keys: false, body: { deviceId, triager: triagerName, app: APP_VERSION, training: TRAINING, keys: true, deviceKey: (sameIncident && CMD.cfg.deviceKey) || cmdKnownDeviceKey(code) || undefined } });
+            // The server refuses a practice phone in a real incident (and the other way round) before listing it there.
+            const mismatch = r.status === 200 ? !!r.body.training !== TRAINING : !!r.body && r.body.error === 'training_mismatch';
+            if (r.status !== 200 && !mismatch) { showBlockingError('Could not join', r.body && r.body.message ? r.body.message : `Server replied ${r.status}.`); return false; }
+            if (mismatch) { showBlockingError('Training mismatch', !TRAINING ? 'That incident is a training incident, and this phone is in real use. To join it, turn on Training mode at the top of ⚙ Settings, then join again.' : 'That incident is real, and this phone is in training mode. To join it, turn off Training mode at the top of ⚙ Settings, then join again.'); return false; }
             const skip = CMD.cfg && CMD.cfg.code === code && Array.isArray(CMD.cfg.skip) ? CMD.cfg.skip : await cmdAskAboutOlder(r.body.incidentCode || incidentCode);
             // Joined with the commander PIN: this phone may also end the incident.
             // single: an incident started before v0.19.6 has one PIN for everything, so it is also the PIN to link phones.
@@ -8325,7 +8398,7 @@
         const mode = SIM ? 'sim' + SIM : TRAINING ? 'training' : 'live';
         const others = new Set();
         const ch = new BroadcastChannel('mitt-instances');
-        const show = () => setStorageBanner(others.size ? 'Major Incident Triage is open in another tab or window on this phone. Close the other copy now — two copies can overwrite each other\'s casualties.' : '', 'other-copy');
+        const show = () => isStaleCopy() ? showStaleCopy() : setStorageBanner(others.size ? 'Major Incident Triage is open in another tab or window on this phone. Close the other copy now: only this copy is being saved.' : '', 'other-copy');
         ch.onmessage = (ev) => {
             const m = ev.data || {};
             if (m.from === me || (m.mode || 'live') !== mode) return;

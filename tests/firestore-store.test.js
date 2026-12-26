@@ -157,6 +157,32 @@ async function test(name, fn) {
         await s.deleteMany(keys);
         assert.deepStrictEqual(await s.list('i/BLK/'), []);
     });
+    await test('S04, S10: half-set Firestore settings stop with a 503 instead of moving data to Netlify Blobs; every reply has the security headers', async () => {
+        const { pickStore } = await import('../netlify/lib/pick-store.mjs');
+        const fsStore = require('../netlify/lib/firestore-store.js');
+        assert.throws(() => pickStore(fsStore, { FIRESTORE_PROJECT_ID: 'p', FIRESTORE_CLIENT_EMAIL: 'svc@p.iam.gserviceaccount.com' }), (e) => /FIRESTORE_PRIVATE_KEY/.test(e.message) && !/svc@/.test(e.message));
+        const names = ['FIRESTORE_PROJECT_ID', 'FIRESTORE_CLIENT_EMAIL', 'FIRESTORE_PRIVATE_KEY'];
+        const saved = names.map(n => process.env[n]);
+        const quiet = { log: console.log, warn: console.warn, error: console.error };
+        const headersOk = (r) => {
+            assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff'); assert.strictEqual(r.headers.get('x-frame-options'), 'DENY');
+            assert.strictEqual(r.headers.get('referrer-policy'), 'no-referrer'); assert.strictEqual(r.headers.get('cross-origin-resource-policy'), 'same-origin');
+            assert.match(r.headers.get('content-security-policy'), /default-src 'none'; frame-ancestors 'none'/); assert.match(r.headers.get('strict-transport-security'), /max-age=/);
+            assert.strictEqual(r.headers.get('cache-control'), 'no-store'); assert.match(r.headers.get('content-type'), /application\/json/);
+        };
+        try {
+            console.log = console.warn = console.error = () => {};
+            names.forEach(n => { delete process.env[n]; });
+            process.env.FIRESTORE_PROJECT_ID = 'p';
+            const { default: fn } = await import('../netlify/functions/incident.mjs');
+            const down = await fn(new Request('http://localhost/api/incident/ABCDEF/nothing', { method: 'POST', body: '{}' }), { ip: '1.1.1.1' });
+            assert.strictEqual(down.status, 503); headersOk(down);
+            // Complete settings (made up): an unknown endpoint is answered without contacting any store.
+            process.env.FIRESTORE_CLIENT_EMAIL = 'svc@p.iam.gserviceaccount.com'; process.env.FIRESTORE_PRIVATE_KEY = 'not-a-real-key';
+            const up = await fn(new Request('http://localhost/api/incident/ABCDEF/nothing', { method: 'POST', body: '{}' }), { ip: '1.1.1.1' });
+            assert.strictEqual(up.status, 404); headersOk(up);
+        } finally { Object.assign(console, quiet); names.forEach((n, i) => { if (saved[i] === undefined) delete process.env[n]; else process.env[n] = saved[i]; }); }
+    });
     console.log('\n' + (failed === 0 ? '✓' : '✗') + ` ${passed} passed, ${failed} failed`);
     if (failed) process.exit(1);
 

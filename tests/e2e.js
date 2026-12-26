@@ -3382,6 +3382,248 @@ async function test(name, fn) {
         await G.evaluate(() => { CMD.dirty.clear(); CMD.cfg = null; });
         await G._ctx.close();
     });
+    console.log('\ne2e: second-opinion review, December 2026 (docs/perplexity-fixes.md)');
+    // Saving to the phone's database fails until it is put back.
+    const breakSaving = p => p.evaluate(() => { window._w = _idbWrite; window._r = _reopenDatabase; _idbWrite = _reopenDatabase = () => Promise.reject(new Error('disk full (test)')); });
+    const mendSaving = p => p.evaluate(() => { _idbWrite = window._w; _reopenDatabase = window._r; });
+    const reopened = async p => { await p.reload(); await p.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true); };
+    const shown = (p, sel) => p.evaluate(s => getComputedStyle(document.querySelector(s)).display !== 'none', sel);
+    await test('F01: a hand over is confirmed only once the receiving phone has stored it (one casualty, and many)', async () => {
+        const S = await device('SaveS'), R = await device('SaveR');
+        await setup(S, 'SaveS'); await setup(R, 'SaveR');
+        await triage(S, 'TST', [false, true]);
+        await S.evaluate(() => generatePatientQR());
+        await breakSaving(R);
+        await scan(R, await qrText(S));
+        await page_visible(R, '#preview-modal');
+        await R.evaluate(() => { acceptPreview(); });
+        await page_visible(R, '#confirm-modal');
+        assert.match(await R.textContent('#confirm-title'), /Not saved/);
+        assert.strictEqual(await shown(R, '#qr-modal'), false, 'no confirmation code');
+        await answerDialog(R, true);                    // try again: still failing
+        await R.waitForTimeout(200);
+        await page_visible(R, '#confirm-modal');
+        assert.strictEqual(await shown(R, '#qr-modal'), false);
+        await mendSaving(R);
+        await answerDialog(R, true);
+        await page_visible(R, '#qr-modal');
+        assert.match(await qrText(R), /MIT_ACK/);
+        await reopened(R);
+        assert.strictEqual(await R.evaluate(() => incidentLog.length), 1);
+        // Many: stop without confirming, then the same codes again add nobody twice.
+        for (let i = 1; i < 14; i++) await triage(S, 'TST', [true]);
+        await S.evaluate(() => { closeQR(); closeHandoverFlow(); showScreen('home-screen'); openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        const texts = await S.evaluate(() => transferQrTexts());
+        const receive = async () => { for (const t of texts) await R.evaluate(x => { _scanLastCode = null; return onScanSuccess(x); }, t); await page_visible(R, '#bulk-receive-modal'); };
+        await breakSaving(R);
+        await receive();
+        await R.evaluate(() => { acceptBulkPreview(); });
+        await page_visible(R, '#confirm-modal');
+        await answerDialog(R, false);
+        await R.waitForTimeout(100);
+        assert.strictEqual(await shown(R, '#qr-modal'), false);
+        await mendSaving(R);
+        await receive();
+        await R.evaluate(() => acceptBulkPreview());
+        assert.match(await qrText(R), /MIT_TACK/);
+        await reopened(R);
+        assert.strictEqual(await R.evaluate(() => incidentLog.length), 14);
+        await S._ctx.close(); await R._ctx.close();
+    });
+    await test('F02: backup storage is brought back whole, and kept until the database has it', async () => {
+        const F = await device('Recover', { initScript: () => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { if (sessionStorage.getItem('failput')) throw new Error('disk full (test)'); return put.apply(this, arguments); }; } });
+        await setup(F, 'Recover');
+        await triage(F, 'TST', [true]);
+        await F.evaluate(() => saveState());
+        await F.evaluate(() => {
+            const same = Object.assign({}, MITTLib.clonePatientRecord(incidentLog[0]), { interventions: { Tourniquet: { time: '10:00', ts: 1700000000000 } }, _rev: 9 });
+            localStorage.setItem(FALLBACK_KEY, JSON.stringify({ incidentLog: [same, { id: 'BK-1', uid: 'backup1', category: 'P1', tool: 'TST', timestamp: Date.now() }], methaneHistory: [{ m: 'DECLARED', e: 'Exercise North', timestamp: 1700000000001, by: 'Recover' }], wipeHistory: [], importedAudit: [],
+                auditLog: [MITTLib.sealAuditEntry({ deviceId, sysTime: 1700000000002, action: 'BACKUP_SESSION_EVENT', patientId: '-' }, null)] }));
+            sessionStorage.setItem('failput', '1');
+        });
+        await reopened(F);
+        await F.waitForFunction(() => /NOT SAVED/.test(document.getElementById('save-status').textContent));
+        assert.strictEqual(await F.evaluate(() => incidentLog.length), 2);
+        assert.ok(await F.evaluate(() => !!localStorage.getItem(FALLBACK_KEY)), 'the backup stays while the database cannot take it');
+        await F.evaluate(() => sessionStorage.removeItem('failput'));
+        await reopened(F);
+        await F.waitForFunction(() => localStorage.getItem(FALLBACK_KEY) === null);
+        await reopened(F);   // everything now comes from the database
+        const r = await F.evaluate(() => ({ n: incidentLog.length, tq: !!incidentLog[0].interventions.Tourniquet, m: methaneHistory.map(x => x.e), old: importedAudit.filter(a => a.action === 'BACKUP_SESSION_EVENT').map(a => a.importedVia), ok: MITTLib.verifyAuditChain(auditLog).ok, said: auditLog.filter(a => a.action === 'FALLBACK_RECOVERED').length }));
+        assert.deepStrictEqual(r, { n: 2, tq: true, m: ['Exercise North'], old: ['backup storage on this phone'], ok: true, said: 1 });
+        await F._ctx.close();
+    });
+    await test('F03: an older copy of the app never saves over a newer one, says so, and carries on after a reload', async () => {
+        const A1 = await device('CopyA');
+        await setup(A1, 'CopyA');
+        await A1.evaluate(() => saveState());
+        const B1 = await A1._ctx.newPage();
+        await B1.goto(url);
+        await B1.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true);
+        await triage(B1, 'TST', [false, true]);
+        await B1.evaluate(() => saveState());
+        const stored = () => B1.evaluate(() => new Promise(res => { db.transaction('logs').objectStore('logs').get('incidentLog').onsuccess = e => res(e.target.result.length); }));
+        // Closing or hiding the older copy, with nothing done in it, leaves the newer casualties alone.
+        await A1.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
+        await A1.waitForTimeout(300);
+        assert.strictEqual(await stored(), 1);
+        // Coming back to it loads the latest log.
+        await Promise.all([A1.waitForNavigation(), A1.evaluate(() => { window.dispatchEvent(new Event('focus')); })]);
+        await A1.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true);
+        assert.strictEqual(await A1.evaluate(() => incidentLog.length), 1);
+        await triage(A1, 'TST', [true]);
+        assert.strictEqual(await A1.evaluate(() => saveState()), true);
+        assert.strictEqual(await stored(), 2);
+        // Now B is the older one: something recorded in it is refused, out loud, and is not lost by a surprise reload.
+        await triage(B1, 'TST', [true]);
+        assert.strictEqual(await B1.evaluate(() => saveState()), false);
+        assert.strictEqual(await stored(), 2);
+        assert.match(await B1.textContent('#storage-banner'), /Nothing you do in this copy is saved/);
+        assert.match(await B1.textContent('#save-status'), /NOT SAVED/);
+        await B1.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+        await B1.waitForTimeout(200);
+        assert.strictEqual(await B1.evaluate(() => incidentLog.length), 2);
+        await Promise.all([B1.waitForNavigation(), B1.click('#storage-banner button:has-text("Reload this copy")')]);
+        await B1.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true);
+        assert.strictEqual(await B1.evaluate(() => saveState()), true);
+        await A1._ctx.close();
+    });
+    await test('F04: confirming a hand over of many leaves the reminders on for a casualty changed since the codes were made', async () => {
+        const S = await device('ChangeS'), R = await device('ChangeR');
+        await setup(S, 'ChangeS'); await setup(R, 'ChangeR');
+        for (let i = 0; i < 14; i++) await triage(S, 'TST', [true]);
+        await S.evaluate(() => { showScreen('home-screen'); openAllPatientsTransfer(); return startAllPatientsQrTransfer(); });
+        for (const t of await S.evaluate(() => transferQrTexts())) await R.evaluate(x => { _scanLastCode = null; return onScanSuccess(x); }, t);
+        await page_visible(R, '#bulk-receive-modal');
+        await R.evaluate(() => acceptBulkPreview());
+        const ack = await qrText(R);
+        const id = await S.evaluate(() => { const e = incidentLog[3]; e.category = 'P1'; e.reason = 'Severe Bleeding'; touch(e, ['category']); saveState(); return e.id; });
+        for (let i = 0; i < 2; i++) {   // scanning it twice changes nothing
+            await S.evaluate(a => { closeAckSuccess(); _scanLastCode = null; scanMode = 'TACK'; return onScanSuccess(a); }, ack);
+            await page_visible(S, '#ack-success-modal');
+            assert.match(await S.textContent('#ack-success-title'), /older version of 1 casualty/);
+            assert.ok((await S.textContent('#ack-success-detail')).includes(id));
+            assert.deepStrictEqual(await S.evaluate(() => [incidentLog[3].handoverState, incidentLog.filter(e => e.handoverState === 'accepted').length, patientAlerts(Date.now() + 60 * 60000).overdue.length]), ['accepted-outdated', 13, 1]);
+        }
+        await S._ctx.close(); await R._ctx.close();
+    });
+    await test('F06: differing allergy records show both, with nothing to choose, and are flagged for review', async () => {
+        const R = await device('Allergy');
+        await setup(R, 'Allergy');
+        await triage(R, 'TST', [false, true]);
+        const t = await R.evaluate(() => { const e = incidentLog[0]; e.allergies = 'no penicillin allergy'; saveState(); return MITTLib.toAsciiJSON(MITTLib.buildPatientPayload(Object.assign({}, e, { allergies: 'penicillin' }), {}, { sender: 'Other' })); });
+        await scan(R, t);
+        await page_visible(R, '#preview-modal');
+        const row = await R.evaluate(() => { const c = document.querySelector('#preview-content .conflict-row'); return { text: c.textContent, radios: c.querySelectorAll('input').length }; });
+        assert.match(row.text, /both are kept/); assert.match(row.text, /no penicillin allergy/); assert.strictEqual(row.radios, 0);
+        await R.evaluate(() => acceptPreview());
+        assert.deepStrictEqual(await R.evaluate(() => [incidentLog[0].allergies, patientAlerts(Date.now()).conflicts.length]), ['no penicillin allergy; penicillin', 1]);
+        await R._ctx.close();
+    });
+    await test('F10, F11: clearing the phone empties the METHANE form; a new rough count keeps what was typed', async () => {
+        const M = await device('Methane');
+        await setup(M, 'Methane');
+        const count = () => M.evaluate(() => { tallyAdd('walking'); tallyToMethane(); return document.getElementById('m-num').value; });
+        await M.evaluate(() => { showMethane(); document.getElementById('m-num').value = 'two trapped'; });
+        assert.match(await count(), /about 1 \(walking 1, lying 0, apparently dead 0\)\ntwo trapped$/);
+        const twice = await count();
+        assert.match(twice, /about 2 \(walking 2, lying 0, apparently dead 0\)\ntwo trapped$/);
+        assert.strictEqual(twice.match(/Rough count/g).length, 1);
+        // A draft from before this fix, where the lines had run together.
+        await M.evaluate(() => { const f = document.getElementById('m-num'); f.value = f.value.replace('\n', ''); });
+        assert.match(await count(), /about 3 .*two trapped$/);
+        await M.evaluate(() => { document.getElementById('m-loc').value = 'Exercise North'; document.getElementById('m-decl').selectedIndex = 1; saveMethane(); });
+        await reopened(M);
+        assert.strictEqual(await M.inputValue('#m-loc'), 'Exercise North');
+        await Promise.all([M.waitForNavigation(), M.evaluate(() => { wipeIncidentData('test', ''); })]);
+        await M.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true);
+        assert.deepStrictEqual(await M.evaluate(() => [readMethaneForm(), methaneHistory.length]), [{ m: 'Standby', e: '', t: '', h: '', a: '', n: '', e_svc: '' }, 0]);
+        await M._ctx.close();
+    });
+    await test('F12: on small screens nothing covers the hand-over QR code', async () => {
+        const Q = await device('SmallQr', { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+        await setup(Q, 'SmallQr');
+        for (let i = 0; i < 14; i++) await triage(Q, 'TST', [true]);
+        for (const [w, h] of [[320, 480], [320, 568], [320, 640], [360, 568], [360, 640], [375, 667], [568, 320]]) {
+            await Q.setViewportSize({ width: w, height: h });
+            const bad = await Q.evaluate(async () => {
+                showScreen('home-screen'); openAllPatientsTransfer(); await startAllPatientsQrTransfer();
+                const box = document.querySelector('#all-transfer-modal .modal-box'), c = document.querySelector('#all-transfer-qrcode canvas');
+                document.getElementById('all-transfer-modal').scrollTop = 0;
+                box.scrollTop = 0;
+                if (c.getBoundingClientRect().bottom > innerHeight) c.scrollIntoView({ block: 'end' });   // too tall for the screen: brought into view as a person would
+                const r = c.getBoundingClientRect(), b = box.getBoundingClientRect(), out = [];   // only the part inside the box: the rest is scrolled away, not covered
+                for (const fx of [0.01, 0.5, 0.99]) for (let y = Math.max(r.top, b.top) + 2; y < Math.min(r.bottom, b.bottom) - 2; y += 10) { const e = document.elementFromPoint(r.left + r.width * fx, y); if (e !== c) out.push([fx, Math.round(y - r.top), e && (e.id || e.className)]); }
+                closeAllTransferModal();
+                return out;
+            });
+            assert.deepStrictEqual(bad, [], w + 'x' + h);
+        }
+        await Q._ctx.close();
+    });
+    await test('F13, S12: signing out from the wall display shows the sign-in form, and a reload does not sign back in', async () => {
+        const ctx = await browser.newContext({ serviceWorkers: 'block' });
+        await ctx.route(/tile\.openstreetmap/, r => r.fulfill({ status: 200, body: '' }));
+        const P = await ctx.newPage();
+        P.on('pageerror', e => errors.push(`WallOut: ${e.message}`));
+        const page = url.replace('index.html', 'commander.html');
+        await P.goto(page);
+        const inc = await P.evaluate(async () => { const b = await (await fetch('/api/incident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: 'WALL', triager: 'Wall', keys: true }) })).json(); localStorage.setItem('mit_commander', JSON.stringify({ code: b.code, pin: b.pin, cmdPin: b.commanderPin, accessKey: b.accessKey, role: 'creator' })); return b; });
+        await P.reload();
+        await P.waitForFunction(() => typeof data !== 'undefined' && !!data);   // the phone's own screen still signs in by itself
+        await P.evaluate(() => toggleWall());
+        await P.evaluate(() => { ACTIONS.signOut(); });
+        await askAnswer(P, true);
+        await P.waitForSelector('#signin', { state: 'visible', timeout: 3000 });
+        assert.strictEqual(await P.evaluate(() => document.body.classList.contains('wall')), false);
+        await P.reload();
+        await P.waitForTimeout(400);
+        assert.ok(await P.isVisible('#signin')); assert.strictEqual(await P.evaluate(() => cfg), null);
+        await P.fill('#in-code', inc.code); await P.fill('#in-pin', inc.commanderPin);
+        await P.evaluate(() => signIn());
+        await P.waitForFunction(() => !!data);
+        await P.reload();
+        await P.waitForFunction(() => typeof data !== 'undefined' && !!data);
+        await ctx.close();
+    });
+    await test('S01: a demo link on a real phone asks before it joins, and never turns position sharing on', async () => {
+        const L1 = await device('Host'), api = [];
+        const inc = await L1.evaluate(async () => (await fetch('/api/incident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: 'HOST', triager: 'Host', training: true, keys: true }) })).json());
+        const link = `${url}#code=${inc.code}&pin=${inc.pin}&as=p0`;
+        for (const training of [false, true]) {
+            const ctx = await browser.newContext({ serviceWorkers: 'block', geolocation: { latitude: 53.4808, longitude: -2.2426, accuracy: 8 }, permissions: ['geolocation'] });
+            if (training) await ctx.addInitScript(() => { localStorage.setItem('mit_training', '1'); });
+            const V = await ctx.newPage();
+            V.on('pageerror', e => errors.push(`DemoLink: ${e.message}`));
+            V.on('request', r => { if (r.url().includes('/api/')) api.push(r.url()); });
+            await V.goto(link);
+            await page_visible(V, '#confirm-modal');
+            assert.match(await V.textContent('#confirm-message'), new RegExp('joins practice incident ' + inc.code));
+            await V.waitForTimeout(300);
+            assert.deepStrictEqual([await V.evaluate(() => TRAINING), await V.evaluate(() => cmdActive()), api.length], [training, false, 0]);
+            await answerDialog(V, false);
+            await V.waitForFunction(() => !location.hash);
+            assert.strictEqual(await V.evaluate(() => cmdActive()), false);
+            // Asked again, and this time agreed to.
+            await V.goto('about:blank'); await V.goto(link);
+            await page_visible(V, '#confirm-modal');
+            await V.click('#confirm-ok');
+            await V.waitForFunction(() => typeof cmdActive === 'function' && TRAINING && cmdActive(), null, { timeout: 10000 });
+            assert.strictEqual(await V.evaluate(() => posShareOn()), false);
+            await V.waitForFunction(() => /Share your position/.test(document.getElementById('confirm-title').textContent));
+            await answerDialog(V, false);
+            assert.strictEqual(await V.evaluate(() => posShareOn()), false);
+            api.length = 0;
+            await ctx.close();
+        }
+        // The server refuses a real-use phone before listing it, and the phone says why.
+        await setup(L1, 'Real use');
+        await L1.evaluate(s => { cmdJoin(s.code, s.pin); }, inc);
+        await L1.waitForFunction(() => /That incident is a training incident/.test(document.body.innerText));
+        const g = await L1.evaluate(async s => (await fetch('/api/incident/' + s.code, { headers: { 'x-incident-pin': s.pin } })).json(), inc);
+        assert.ok(!g.devices.some(d => d.triager === 'Real use'));
+        await L1._ctx.close();
+    });
     await test('no uncaught page errors', async () => { assert.deepStrictEqual(errors, []); });
     await browser.close();
     srv.close();

@@ -1,0 +1,14 @@
+// Firestore security rules for the live-sharing database: no phone, browser or app may read or write it directly.
+// The site's own server functions use a service account, which these rules do not apply to, so live sharing still works.
+//
+// NOT PUBLISHED BY THIS REPOSITORY. Committing or deploying the site does not change the live rules: publish them
+// separately in the Google Cloud / Firebase console. Rules replace everything already published for the database, so
+// first check that no other app uses the same project and database.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

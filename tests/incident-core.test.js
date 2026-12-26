@@ -332,7 +332,8 @@ function rec(uid, id, category, extra) {
         assert.strictEqual(g.body.devices[0].userRole, 'HCP');
         assert.strictEqual(g.body.devices[0].commander, undefined, 'not the commander unless the phone says so');
         // v0.19.4: the commander's own phone says so, and can say it is no longer
-        await core.handle('PUT', `/api/incident/${c.code}/records`, H(c.pin), JSON.stringify({ deviceId: 'DEVA', records: [], commander: true }), '1.1.1.1');
+        const CK = Object.assign({ 'x-incident-key': c.accessKey }, H(c.pin));   // as the app sends it: the triagers' PIN with the key from starting the incident
+        await core.handle('PUT', `/api/incident/${c.code}/records`, CK, JSON.stringify({ deviceId: 'DEVA', records: [], commander: true }), '1.1.1.1');
         assert.strictEqual((await core.handle('GET', `/api/incident/${c.code}`, H(c.pin), '', '2.2.2.2')).body.devices[0].commander, true);
         await core.handle('PUT', `/api/incident/${c.code}/records`, H(c.pin), JSON.stringify({ deviceId: 'DEVA', records: [], commander: false }), '1.1.1.1');
         g = await core.handle('GET', `/api/incident/${c.code}`, H(c.pin), '', '2.2.2.2');
@@ -1211,6 +1212,51 @@ function rec(uid, id, category, extra) {
         assert.strictEqual(withOld.status, 429);
         const withNew = await c.handle('POST', `/api/incident/${inc.code}/join`, Object.assign(H(inc.commanderPin), { 'x-incident-key': inc.accessKey }), JSON.stringify({ deviceId: 'DEVR' }), '10.0.0.1');
         assert.strictEqual(withNew.status, 200);
+    });
+    await test('S02: a phone with only the triagers\' PIN cannot say it is the incident commander', async () => {
+        const c = createCore({ store: makeStore(), now: () => clock });
+        const inc = await mk(c);
+        const j = (await c.handle('POST', `/api/incident/${inc.code}/join`, H(inc.pin), JSON.stringify({ deviceId: 'DEVS', triager: 'Spoof' }), '3.3.3.3')).body;
+        const say = async (hdr) => {
+            assert.strictEqual((await c.handle('PUT', `/api/incident/${inc.code}/records`, hdr, JSON.stringify({ deviceId: 'DEVS', records: [], commander: true }), '3.3.3.3')).status, 200, 'the report itself still goes through');
+            return (await c.handle('GET', `/api/incident/${inc.code}`, H(inc.commanderPin), '', '2.2.2.2')).body.devices.find(d => d.deviceId === 'DEVS').commander;
+        };
+        assert.strictEqual(await say(Object.assign({ 'x-incident-key': j.accessKey }, H(inc.pin))), undefined);
+        assert.strictEqual(await say(H(inc.commanderPin)), true);
+        assert.strictEqual(await say(H(inc.pin)), undefined, 'and an earlier mark does not stay');
+    });
+    await test('S08: a practice phone joining a real incident (and the other way round) is refused before it is listed', async () => {
+        const c = createCore({ store: makeStore(), now: () => clock });
+        for (const training of [false, true]) {
+            const inc = (await c.handle('POST', '/api/incident', {}, JSON.stringify({ deviceId: 'DEVA', training }), '1.1.1.1')).body;
+            const join = (body) => c.handle('POST', `/api/incident/${inc.code}/join`, H(inc.pin), JSON.stringify(Object.assign({ deviceId: 'DEVB', triager: 'Medic B' }, body)), '1.1.1.1');
+            const r = await join({ training: !training });
+            assert.deepStrictEqual([r.status, r.body.error], [409, 'training_mismatch']);
+            const devices = async () => (await c.handle('GET', `/api/incident/${inc.code}`, H(inc.pin), '', '2.2.2.2')).body.devices.map(d => d.deviceId).sort();
+            assert.deepStrictEqual(await devices(), ['DEVA']);
+            assert.strictEqual((await join({ training })).status, 200);
+            assert.strictEqual((await c.handle('POST', `/api/incident/${inc.code}/join`, H(inc.pin), JSON.stringify({ deviceId: 'DEVO' }), '1.1.1.1')).status, 200, 'an older app that does not say can still join');
+        }
+    });
+    await test('S13: a device code may only hold letters, digits, - and _', async () => {
+        const c = createCore({ store: makeStore(), now: () => clock });
+        const inc = await mk(c);
+        for (const deviceId of ['../x', 'a/b', 'a b', 'a\u0000b']) {
+            assert.strictEqual((await c.handle('POST', '/api/incident', {}, JSON.stringify({ deviceId }), '1.1.1.1')).status, 400);
+            assert.strictEqual((await c.handle('POST', `/api/incident/${inc.code}/join`, H(inc.pin), JSON.stringify({ deviceId }), '1.1.1.1')).status, 400);
+        }
+    });
+    await test('S11: starting incidents is capped across server copies, and the counts are swept', async () => {
+        let t = clock;
+        const store = makeStore({ delay: 2 });
+        const copies = Array.from({ length: 30 }, () => createCore({ store, now: () => t }));   // each with its own memory, as cold starts have
+        const rs = await Promise.all(copies.map(c => c.handle('POST', '/api/incident', {}, JSON.stringify({ deviceId: 'DEVA' }), '7.7.7.7')));
+        assert.ok(rs.filter(r => r.status === 201).length <= 10, 'started: ' + rs.filter(r => r.status === 201).length);
+        assert.ok(rs.every(r => r.status === 201 || r.status === 429));
+        t += 3 * 24 * 3600 * 1000;
+        await copies[0].cleanup();
+        assert.deepStrictEqual(await store.list('rc/'), []);
+        assert.strictEqual((await copies[1].handle('POST', '/api/incident', {}, JSON.stringify({ deviceId: 'DEVA' }), '7.7.7.7')).status, 201);
     });
     console.log('\n' + (failed === 0 ? '✓' : '✗') + ` ${passed} passed, ${failed} failed`);
     process.exit(failed === 0 ? 0 : 1);
