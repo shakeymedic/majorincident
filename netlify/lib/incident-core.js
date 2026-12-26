@@ -255,6 +255,7 @@ function createCore(opts) {
     const clientKey = (client, t) => keyRate(client) + '/' + dayOf(t);
     const incidentKey = (code, t) => keyCodeFail(code) + '/' + dayOf(t);
     const creates = new Map();      // rc/<client> -> { count, since }
+    const DEVICE_ID_RE = /^[A-Za-z0-9_-]{1,16}$/;
 
     async function deleteIncident(code, why) {
         // The tombstone first, so phones and screens are told the incident ended even if the delete is interrupted.
@@ -430,6 +431,7 @@ function createCore(opts) {
     async function create(body, client) {
         const deviceId = str(body.deviceId, 16);
         if (!deviceId) return error(400, 'bad_request', 'deviceId is required.');
+        if (!DEVICE_ID_RE.test(deviceId)) return error(400, 'bad_request', 'deviceId may only hold letters, digits, - and _.');
         if (body.keys !== true) return error(400, 'old_app', OLD_APP_MSG);
         // Anyone can start an incident (no account), so each client may create only a few an hour.
         const ck = `rc/${shortHash(rateSalt ? rateSalt + ':' + client : client)}`;
@@ -443,6 +445,10 @@ function createCore(opts) {
         const nextMade = made ? { count: made.count + 1, since: made.since } : { count: 1, since: now() };
         creates.set(ck, nextMade);
         try { await store.set(ck, nextMade); } catch (e) {}
+        // And counted by the store itself (atomic, one field per clock hour), so requests sent together to different
+        // server copies cannot each miss the others.
+        const hour = 'h' + Math.floor(now() / CREATE_WINDOW_MS);
+        if (((await bump(`${ck}/${dayOf(now())}`, { [hour]: 1 }))[hour] || 0) > CREATE_MAX) return error(429, 'rate_limited', 'Too many incidents started from here in the last hour. Try again later, or ask someone on a different connection (for example mobile data instead of this Wi-Fi) to start it.');
         let code = '';
         for (let i = 0; i < 5; i++) { code = randomCode(rng); if (!(await store.get(keyMeta(code))) && !(await store.get(keyTomb(code)))) break; code = ''; }
         if (!code) return error(503, 'no_code', 'Could not allocate an incident code. Try again.');
@@ -468,7 +474,11 @@ function createCore(opts) {
         if (a.status) return a;
         const deviceId = str(body.deviceId, 16);
         if (!deviceId) return error(400, 'bad_request', 'deviceId is required.');
+        if (!DEVICE_ID_RE.test(deviceId)) return error(400, 'bad_request', 'deviceId may only hold letters, digits, - and _.');
         if (body.keys !== true || !a.meta.keySecret) return error(400, 'old_app', OLD_APP_MSG);
+        // A practice phone and a real incident (or the other way round): refused before the phone is listed, so its name
+        // never shows on the wrong commander screen. Older apps do not say, and check for themselves after joining.
+        if (typeof body.training === 'boolean' && body.training !== !!a.meta.training) return error(409, 'training_mismatch', a.meta.training ? 'That is a training incident, and this phone is in real use.' : 'That is a real incident, and this phone is in training mode.');
         const existing = await store.get(keyDev(code, deviceId));
         if (!existing) {
             const devs = entries(await store.list(`i/${code}/d/`));
@@ -566,6 +576,7 @@ function createCore(opts) {
         const meta = a.meta;
         const deviceId = str(body.deviceId, 16);
         if (!deviceId) return error(400, 'bad_request', 'deviceId is required.');
+        if (!DEVICE_ID_RE.test(deviceId)) return error(400, 'bad_request', 'deviceId may only hold letters, digits, - and _.');
         const devBefore = await store.get(keyDev(code, deviceId));
         // Only a phone that has joined, and holds its device key, can send (v0.19.9 stress test: any device code,
         // even one that never joined, could send or overwrite records; and a report without a join made an unlabelled phone).
@@ -675,7 +686,10 @@ function createCore(opts) {
         if (body.toolMode === 'TST' || body.toolMode === 'MITT') dev.toolMode = body.toolMode;
         if (body.userRole === 'HCP' || body.userRole === 'NON_HCP') dev.userRole = body.userRole;
         // The incident commander's own phone: labelled as such on the commander screen and not counted as a clinician.
-        if (body.commander === true) dev.commander = true; else if (body.commander === false) delete dev.commander;
+        // Such a phone sends with the triagers' PIN, but holds the commander's access key from when it started the incident
+        // (or joined with the commander PIN), so a phone that only has the triagers' PIN cannot claim to be it.
+        const isCommander = a.level === 'commander' || keyLevel(meta, key) === 'commander';
+        if (body.commander === true && isCommander) dev.commander = true; else if (body.commander === false || body.commander === true) delete dev.commander;
         if (num(body.battery) !== null) { dev.battery = Math.max(0, Math.min(100, Math.round(num(body.battery)))); dev.charging = !!body.charging; }
         // Triager position (opt-in on the phone): only the latest one is kept, and a phone that turns sharing off
         // sends null to remove it. Same 24-hour expiry as everything else in the incident.
@@ -1070,7 +1084,7 @@ function createCore(opts) {
             for (const k of keys2) {
                 await each(async () => {
                     let gone;
-                    if (pre === 'rc/') { const f = await store.get(k); gone = !f || now() - (f.since || 0) > CREATE_WINDOW_MS; }
+                    if (pre === 'rc/' && k.split('/').length === 2) { const f = await store.get(k); gone = !f || now() - (f.since || 0) > CREATE_WINDOW_MS; }
                     else { const day = Number(k.split('/')[2]); gone = !(day >= dayOf(now()) - 1); } // counts from before yesterday (or an older format)
                     if (gone) { await store.delete(k); locks++; }
                 });

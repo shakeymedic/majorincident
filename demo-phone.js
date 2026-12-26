@@ -20,26 +20,34 @@
     function demoName() { return phoneSpec().triager + ' (demo)'; }
     function visibleModal() { return Array.prototype.some.call(document.querySelectorAll('.modal-overlay'), function (m) { return getComputedStyle(m).display !== 'none'; }); }
 
+    // On a real phone (not one of the demo page's own simulated phones) a link must never join an incident or share the
+    // phone's position by itself: anyone can make one. Asked once; the answer is kept over the reload into training mode.
+    async function agreed() {
+        if (window.MITT_SIM) return true;
+        var key = 'mit_demo_link_ok';
+        try { if (sessionStorage.getItem(key) === L.code) { sessionStorage.removeItem(key); return true; } } catch (e) {}
+        var linked = typeof cmdActive === 'function' && cmdActive();
+        var real = !TRAINING && ((typeof incidentLog !== 'undefined' && incidentLog.length) || (typeof triagerName !== 'undefined' && triagerName) || linked);
+        var ok = await inAppConfirm({ title: 'Open the demo on this phone?', message: 'This is a link to a practice demo. ' + (TRAINING ? '' : 'The phone switches to training mode for it. ') + (real ? 'Your real patients' + (linked ? ' and your link to the incident' : '') + ' are kept, but hidden while training mode is on.\n\nTo go back to real use afterwards: \u2699 Settings \u2192 turn Training mode off.' : '') + '\n\nThis phone joins practice incident ' + L.code + ', and whoever made the link sees what is recorded on it. ' + (posShareOn() ? 'Position sharing is on on this phone, so your position goes to them too (\u2699 Settings \u2192 Incident to turn it off).' : 'Your position is sent only if you turn that on.') + ' Go ahead only if you know who gave you the link.', okLabel: 'Open the demo', cancelLabel: 'Not now' });
+        if (!ok) { try { history.replaceState(null, '', location.pathname); } catch (e) {} return false; }
+        if (!TRAINING) { try { sessionStorage.setItem(key, L.code); } catch (e) {} }
+        return true;
+    }
+
     async function setUp() {
         var n = 0;
         while ((typeof dbReady === 'undefined' || !dbReady) && n++ < 100) await W(100);
+        if (TRAINING && cmdActive() && CMD.cfg.code === L.code) return true;
+        if (!(await agreed())) return false;
         if (!TRAINING) {
             // On another device: a demo link always means practice. Switch to training and reload (the link is kept).
-            // A phone already in real use is asked first and told how to get back (v0.22.1: it switched silently, and
-            // its name and records seemed to vanish until training mode was turned off again).
-            var inUse = (typeof incidentLog !== 'undefined' && incidentLog.length) || (typeof triagerName !== 'undefined' && triagerName) || (typeof cmdActive === 'function' && cmdActive());
-            if (inUse) {
-                var ok = await inAppConfirm({ title: 'Open the demo on this phone?', message: 'This is a link to a practice demo. The phone switches to training mode for it. Your real patients' + (cmdActive() ? ' and your link to the incident' : '') + ' are kept, but hidden while training mode is on.\n\nTo go back to real use afterwards: \u2699 Settings \u2192 turn Training mode off.', okLabel: 'Open the demo', cancelLabel: 'Not now' });
-                if (!ok) { try { history.replaceState(null, '', location.pathname); } catch (e) {} return false; }
-            }
             try { localStorage.setItem('mit_training', '1'); } catch (e) {}
             location.reload();
             return false;
         }
-        if (cmdActive() && CMD.cfg.code === L.code) return true;
         var ph = phoneSpec();
         try { sessionStorage.setItem('mit_cmd_link_dismissed', '1'); } catch (e) {}
-        setPosShare(true, 'demo link');
+        if (window.MITT_SIM) setPosShare(true, 'demo link');   // a made-up position; a real phone is asked when it joins
         if (ph.sector) { currentSector = ph.sector; try { ls('mit_sector', ph.sector); } catch (e) {} }
         showScreen('intro-screen');
         introPath(ph.role === 'HCP' ? 'med' : 'non');

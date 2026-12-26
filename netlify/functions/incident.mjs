@@ -12,6 +12,16 @@ function getCore() {
     return core;
 }
 
+// _headers covers the static files only, not function replies. These replies are data for this site's own pages.
+const SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+};
+
 export default async (req, context) => {
     const url = new URL(req.url);
     const headers = {};
@@ -19,8 +29,13 @@ export default async (req, context) => {
     let bodyText = '';
     if (req.method === 'POST' || req.method === 'PUT') { try { bodyText = await req.text(); } catch (e) { bodyText = ''; } }
     const client = (context && context.ip) || headers['x-nf-client-connection-ip'] || 'unknown';
+    try { getCore(); } catch (e) {
+        // Setting names only, never their values. Phones keep their records and try again.
+        console.error('[incident] no store:', e && e.message);
+        return new Response(JSON.stringify({ error: 'store_unavailable', message: 'Live sharing is not available at the moment. Records stay on the phones.' }), { status: 503, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, SECURITY_HEADERS) });
+    }
     const r = await getCore().handle(req.method, url.pathname, headers, bodyText, client);
-    const h = Object.assign({ 'X-Content-Type-Options': 'nosniff', 'X-Incident-Store': storeName }, r.headers || {});
+    const h = Object.assign({ 'X-Incident-Store': storeName }, SECURITY_HEADERS, r.headers || {});
     return new Response(r.body === null || r.body === undefined ? null : JSON.stringify(r.body), { status: r.status, headers: h });
 };
 

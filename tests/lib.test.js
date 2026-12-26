@@ -1385,6 +1385,113 @@ group('v0.11.0: demo incident', () => {
         const back = lib.mergePatientRecordsDetailed(v, { uid: 'v1', id: 'T1', category: 'P1', _rev: 1 }, { sender: 'B' });
         assert.ok(!lib.isVoided(back.record)); assert.ok(back.changes.some(c => c.field === 'voidedAt'));
     });
+
+    console.log('\nsecond-opinion review, December 2026 (docs/perplexity-fixes.md)');
+    const T0 = 1700000000000, MIN = 60000;
+    // Both ways a casualty arrives: one QR (mergePatientRecordsDetailed) and a transfer of many (mergeAllPatientRecords).
+    const bothMerges = (local, incoming, meta) => [
+        lib.mergePatientRecordsDetailed(local, incoming, Object.assign({ sender: 'B' }, meta || {})),
+        (() => { const r = lib.mergeAllPatientRecords([local], [incoming], Object.assign({ sender: 'B' }, meta || {})); return { record: r.records[0], changes: r.report[0].changes, conflicts: r.report[0].conflicts }; })(),
+    ];
+    test('F05: a merged MITT assessment brings its own tool, time and assessor, so both phones have the same next check', () => {
+        const local = { uid: 'u', id: 'A', category: 'P3', tool: 'TST', timestamp: T0, createdAt: T0, createdBy: 'Ann', triager: 'Ann', reason: 'Walking', updatedAt: T0 };
+        const incoming = { uid: 'u', id: 'A', category: 'P1', tool: 'MITT', timestamp: T0 + MIN, lastReassessed: T0 + MIN, createdAt: T0, createdBy: 'Ann', triager: 'Bob', reason: 'Heart Rate 100 or More', updatedAt: T0 + MIN };
+        bothMerges(local, incoming).forEach(({ record: r }) => {
+            assert.deepStrictEqual([r.category, r.tool, r.timestamp, r.triager, r.reason, r.createdBy, r.createdAt], ['P1', 'MITT', T0 + MIN, 'Bob', 'Heart Rate 100 or More', 'Ann', T0]);
+            assert.strictEqual(lib.nextReassessmentDue(r), lib.nextReassessmentDue(incoming));
+        });
+        // The same category triaged again later with the other tool: the later assessment sets the interval.
+        const again = Object.assign({}, incoming, { category: 'P1' }), was = Object.assign({}, local, { category: 'P1' });
+        bothMerges(was, again).forEach(({ record: r }) => assert.strictEqual(lib.nextReassessmentDue(r), lib.nextReassessmentDue(again)));
+        // A less urgent category that is not applied leaves the local assessment alone.
+        bothMerges(again, Object.assign({}, local, { timestamp: T0 + 5 * MIN })).forEach(({ record: r, conflicts }) => { assert.deepStrictEqual([r.category, r.tool, r.triager], ['P1', 'MITT', 'Bob']); assert.strictEqual(conflicts.length, 1); });
+    });
+    test('F06: "no penicillin allergy" and "penicillin" are both kept and flagged, whichever came first', () => {
+        [['no penicillin allergy', 'penicillin'], ['penicillin', 'No penicillin allergy'], ['NKDA', 'latex']].forEach(([a, b]) => bothMerges({ uid: 'u', id: 'A', category: 'P2', allergies: a }, { uid: 'u', id: 'A', category: 'P2', allergies: b }).forEach(({ record, conflicts }) => {
+            assert.strictEqual(record.allergies, a + '; ' + b);
+            assert.ok(conflicts.some(c => c.field === 'allergies' && c.local === a && c.incoming === b), a + ' / ' + b);
+            assert.ok(record.importConflicts.some(c => c.field === 'allergies' && c.from === 'B'));
+            // The same code again adds nothing and flags nothing new.
+            const twice = lib.mergePatientRecordsDetailed(record, { uid: 'u', id: 'A', category: 'P2', allergies: b }, { sender: 'B' });
+            assert.strictEqual(twice.record.allergies, record.allergies); assert.strictEqual(twice.conflicts.length, 0);
+        }));
+        const m = (a, b) => lib.mergePatientRecordsDetailed({ id: 'A', category: 'P2', allergies: a }, { id: 'A', allergies: b }, {});
+        assert.strictEqual(m('Penicillin, latex', 'LATEX').record.allergies, 'Penicillin, latex', 'the same entry is not repeated');
+        assert.strictEqual(m('no allergy to penicillin, latex', 'latex').record.allergies, 'no allergy to penicillin, latex; latex', 'a denial is not split at its comma');
+        assert.strictEqual(m('Penicillin', 'Latex').conflicts.length, 0);
+    });
+    test('F07: only a casualty who ends up Dead has a time of death', () => {
+        const alive = { uid: 'u', id: 'A', category: 'P3', timestamp: T0 }, dead = { uid: 'u', id: 'A', category: 'DEAD', tod: '10:05 01/12/2026', fts: { tod: T0 + MIN }, timestamp: T0 + MIN };
+        const m = (l, i, category) => lib.mergePatientRecordsDetailed(l, i, { sender: 'B', resolutions: category ? { category } : {} });
+        assert.strictEqual(m(alive, dead, 'local').record.tod || '', '');
+        assert.strictEqual(m(alive, dead).record.tod || '', '', 'not decided yet: still P3');
+        assert.strictEqual(m(alive, dead, 'incoming').record.tod, dead.tod);
+        const back = m(dead, alive, 'incoming');
+        assert.deepStrictEqual([back.record.category, back.record.tod], ['P3', '']);
+        assert.ok(back.changes.some(c => c.field === 'tod' && c.from === dead.tod), 'the removed time is reported for the audit trail');
+        assert.strictEqual(m(dead, alive, 'local').record.tod, dead.tod);
+        const corrected = Object.assign({}, dead, { tod: '10:09 01/12/2026', fts: { tod: T0 + 2 * MIN } });
+        assert.strictEqual(m(dead, corrected).record.tod, corrected.tod, 'a later correction wins');
+        assert.strictEqual(m(corrected, dead).record.tod, corrected.tod);
+        assert.strictEqual(lib.sanitisePatientRecord({ id: 'A', category: 'P3', tod: '10:05' }).tod, '', 'new records too');
+        assert.strictEqual(lib.sanitisePatientRecord({ id: 'A', category: 'DEAD', tod: '10:05' }).tod, '10:05');
+    });
+    test('F08: a move to the casualty clearing station is merged with its time; a later undo wins; "never marked" undoes nothing', () => {
+        const field = { uid: 'u', id: 'A', category: 'P2', sector: 'Inner Cordon', atCcs: false, fts: { sector: T0 } };
+        const atCcs = { uid: 'u', id: 'A', category: 'P2', sector: 'Casualty clearing station', atCcs: true, ccsAt: T0 + 5 * MIN, fts: { sector: T0 + 5 * MIN, atCcs: T0 + 5 * MIN } };
+        bothMerges(field, atCcs).forEach(({ record: r, changes }) => {
+            assert.deepStrictEqual([lib.patientStage(r), r.atCcs, r.ccsAt, r.sector], ['ccs', true, T0 + 5 * MIN, 'Casualty clearing station']);
+            assert.ok(changes.some(c => c.field === 'atCcs'));
+        });
+        const undone = Object.assign({}, atCcs, { atCcs: false, ccsAt: null, fts: { atCcs: T0 + 9 * MIN } });
+        bothMerges(atCcs, undone).forEach(({ record: r }) => assert.deepStrictEqual([r.atCcs, r.ccsAt], [false, null]));
+        bothMerges(undone, atCcs).forEach(({ record: r }) => assert.strictEqual(r.atCcs, false, 'an older mark does not come back'));
+        bothMerges(atCcs, field).forEach(({ record: r }) => assert.deepStrictEqual([r.atCcs, r.ccsAt], [true, T0 + 5 * MIN]));
+        // Over a real QR, where a missing mark is read as false.
+        const viaQr = lib.validatePatientWrapper(lib.buildPatientPayload(atCcs, {}, { now: T0 + 6 * MIN }), { now: T0 + 6 * MIN }).data;
+        assert.strictEqual(lib.patientStage(lib.mergePatientRecords(field, viaQr, {})), 'ccs');
+    });
+    test('F09: the departure time survives a single-casualty QR; without one the debrief says it is an estimate', () => {
+        const e = { uid: 'u', id: 'A', category: 'P1', tool: 'TST', timestamp: T0, createdAt: T0, evacuated: true, evacAt: T0 + 10 * MIN, updatedAt: T0 + 25 * MIN };
+        const got = lib.validatePatientWrapper(lib.buildPatientPayload(e, {}, { now: T0 + 26 * MIN }), { now: T0 + 26 * MIN }).data;
+        assert.strictEqual(got.evacAt, e.evacAt);
+        const t = lib.debriefTimings([got]);
+        assert.strictEqual(t.p1SceneMedianMins, 10);
+        assert.strictEqual(t.rows.find(r => r.key === 'firstEvac').note, '');
+        assert.match(lib.debriefTimings([Object.assign({}, got, { evacAt: null })]).rows.find(r => r.key === 'firstEvac').note, /estimated/);
+        assert.strictEqual(lib.mergePatientRecords(Object.assign({}, e, { evacAt: null }), got, {}).evacAt, e.evacAt, 'fills a missing time');
+    });
+    test('S06: location history keeps only known fields at a safe length, and the checked position; injury marks are capped', () => {
+        const s = lib.sanitisePatientRecord({ id: 'A', uid: 'u', category: 'P1', locationHistory: [{ lat: 51.5, lng: -0.1, at: 5, user: 'Ann', reason: 'x'.repeat(50000), evil: { a: [1] }, big: 'y'.repeat(9999) }, { lat: 'nope', lng: 999, at: 6 }, { location: { lat: 52, lng: -1 }, at: 7 }],
+            injuries: Array.from({ length: 5000 }, (_, i) => ({ region: 'Legs', x: 0.5, y: 0.5, ts: i })) });
+        assert.ok(JSON.stringify(s.locationHistory).length < 1000);
+        const [a, b, c] = s.locationHistory;
+        assert.deepStrictEqual([a.lat, a.lng, a.at, a.user, a.reason.length, 'evil' in a, 'big' in a], ['51.5000000', '-0.1000000', 5, 'Ann', 80, false, false]);
+        assert.ok(!('lat' in b) && !('lng' in b), 'an impossible position is dropped');
+        assert.strictEqual(c.lat, '52.0000000');
+        assert.strictEqual(s.injuries.length, 60);
+    });
+    await atest('S13: a tiny transfer that unpacks to a huge size is refused, with and without DecompressionStream', async () => {
+        const bomb = 'MITZ1:' + require('zlib').deflateSync(Buffer.alloc(40 * 1024 * 1024)).toString('base64');
+        await assert.rejects(lib.decodeTransportText(bomb), /too large/);
+        const saved = { C: globalThis.CompressionStream, pako: globalThis.pako };
+        try { delete globalThis.CompressionStream; globalThis.pako = require('../vendor/pako_inflate.min.js'); await assert.rejects(lib.decodeTransportText(bomb), /too large/); }
+        finally { globalThis.CompressionStream = saved.C; if (saved.pako) globalThis.pako = saved.pako; else delete globalThis.pako; }
+    });
+    test('S09: an exported KML makes no unencrypted request', () => {
+        const kml = lib.buildKml([{ id: 'A', category: 'P1', location: { lat: 51.5, lng: -0.1 } }]);
+        assert.ok(!/<href>http:/.test(kml)); assert.match(kml, /<href>https:/);
+    });
+    test('S07, S05: nothing but the app is served from the site folder; the database rules file refuses everyone', () => {
+        const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+        const rules = fs.readFileSync(path.join(root, '_redirects'), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.trim().split(/\s+/));
+        const blocked = (p) => rules.some(([from, , code]) => code === '404!' && (from === p || (/\/\*$/.test(from) && p.indexOf(from.slice(0, -1)) === 0)));
+        const app = /^\/([\w-]+\.(html|js|png|svg)|manifest\.json|_headers|_redirects)$/;   // Netlify never serves the last two
+        fs.readdirSync(root, { withFileTypes: true }).filter(d => d.name !== '.git' && d.name !== 'vendor' && d.name !== '.well-known')
+            .map(d => '/' + d.name + (d.isDirectory() ? '/x' : '')).filter(p => !app.test(p)).forEach(p => assert.ok(blocked(p), p + ' would be public'));
+        const allow = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8').match(/allow [^;]*;/g);
+        assert.deepStrictEqual(allow, ['allow read, write: if false;']);
+    });
     console.log('\n' + (failed === 0 ? '✓' : '✗') + ` ${passed} passed, ${failed} failed`);
     process.exit(failed === 0 ? 0 : 1);
 })();

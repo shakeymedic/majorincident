@@ -175,7 +175,7 @@
             evacVehicle: _str(rec.evacVehicle, L.evacVehicle),
             hospitalId: _str(rec.hospitalId, L.hospitalId),
             cardNo: _str(rec.cardNo, L.cardNo).trim(),
-            tod: _str(rec.tod, 16),
+            tod: rec.category === 'DEAD' ? _str(rec.tod, 16) : '',   // only a casualty recorded as Dead has one
             injuries: sanitiseInjuries(rec.injuries),
             lastReassessed: _num(rec.lastReassessed),
             reassessOutcome: _str(rec.reassessOutcome, 20),
@@ -276,7 +276,7 @@
         if (entry.notes) short.n = entry.notes;
         if (entry.highRisk) short.hr = 1;
         if (entry.interventions && Object.keys(entry.interventions).length > 0) short.in = entry.interventions;
-        if (entry.evacuated) short.ev = 1;
+        if (entry.evacuated) { short.ev = 1; if (entry.evacAt) short.eva = entry.evacAt; }
         if (entry.atCcs) short.cc = 1;
         if (entry.ccsAt) short.cca = entry.ccsAt; // distinct from 'ca' (createdAt)
         if (entry.evacDest) short.ed = entry.evacDest;
@@ -342,6 +342,7 @@
             highRisk: !!short.hr,
             interventions: short.in || {},
             evacuated: !!short.ev,
+            evacAt: (short.ev && short.eva) || null,
             atCcs: !!short.cc,
             // Older senders (≤0.17.2) wrote ccsAt into 'ca' when the casualty was at the CCS.
             ccsAt: short.cca || (short.cc ? short.ca : null) || null,
@@ -422,9 +423,11 @@
     //  * Nothing is silently lost: interventions, injuries, allergies, location history and
     //    triage history are unions; flags (high risk, evacuated) are OR-ed.
     //  * Notes never nest: if one side already contains the other, the superset is kept.
+    //  * Allergies: both wordings are kept unless they are the same entry; "no ... allergy" against a reported allergy
+    //    is kept as a conflict to check.
     //  * Every change and conflict is reported so the app can audit it field by field.
     const CATEGORY_URGENCY = { P1: 0, P2: 1, P3: 2 };
-    const LOW_RISK_TEXT_FIELDS = ['sector', 'landmark', 'floor', 'area', 'evacDest', 'evacVehicle', 'hospitalId', 'cardNo', 'locationConfidence', 'tod', 'incidentCode'];
+    const LOW_RISK_TEXT_FIELDS = ['sector', 'landmark', 'floor', 'area', 'evacDest', 'evacVehicle', 'hospitalId', 'cardNo', 'locationConfidence', 'incidentCode'];
 
     function resolveCategoryMerge(localCat, incCat, resolution) {
         if (!incCat || incCat === localCat) return { take: false };
@@ -449,10 +452,17 @@
         loc = loc || ''; inc = inc || '';
         if (!inc || inc === loc) return { text: loc, changed: false };
         if (!loc) return { text: inc, changed: true };
-        if (loc.toLowerCase().includes(inc.toLowerCase())) return { text: loc, changed: false };
-        if (inc.toLowerCase().includes(loc.toLowerCase())) return { text: inc, changed: true };
-        return { text: `${loc}; ${inc}`, changed: true };
+        // Only whole entries count as the same: "penicillin" is inside "no penicillin allergy" but means the opposite.
+        // A denial is never split at its commas ("no allergy to penicillin, latex").
+        const denies = ALLERGY_DENIAL_RE.test(loc) || ALLERGY_DENIAL_RE.test(inc);
+        const entries = (t) => t.split(denies ? /[;\n]/ : /[;,\n]/).map(x => x.trim()).filter(Boolean);
+        const norm = (x) => x.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+        const have = new Set(entries(loc).map(norm));
+        const add = entries(inc).filter(x => { const k = norm(x); if (have.has(k)) return false; have.add(k); return true; });
+        if (!add.length) return { text: loc, changed: false };
+        return { text: `${loc}; ${add.join('; ')}`, changed: true, conflict: add.some(a => entries(loc).some(l => ALLERGY_DENIAL_RE.test(a) !== ALLERGY_DENIAL_RE.test(l))) };
     }
+    const ALLERGY_DENIAL_RE = /\b(no|not|nil|none|nkda|nka|denies|denied|without)\b/i;
     function _fieldTime(rec, f) { return (rec && rec.fts && typeof rec.fts[f] === 'number') ? rec.fts[f] : null; }
 
     function mergePatientRecordsDetailed(local, incoming, meta) {
@@ -468,17 +478,32 @@
             if (resolutions[f] && incoming[f] && local[f] && incoming[f] !== local[f]) decisions.push({ field: f, chose: resolutions[f], local: local[f], incoming: incoming[f] });
         });
 
+        // The tool, triage time and assessor belong to the assessment the category came from: the tool also sets the
+        // reassessment interval. Who first recorded the casualty, and when, stays in createdBy / createdAt.
+        const takeAssessment = () => {
+            if (incoming.tool && incoming.tool !== local.tool) { note('tool', local.tool || '', incoming.tool); out.tool = incoming.tool; }
+            if (!out.createdAt && local.timestamp) out.createdAt = local.timestamp;
+            if (!out.createdBy && local.triager) out.createdBy = local.triager;
+            ['action', 'reason', 'triager'].forEach(f => { if (incoming[f] && incoming[f] !== local[f]) { note(f, local[f] || '', incoming[f]); out[f] = incoming[f]; } });
+            if (incoming.timestamp) out.timestamp = incoming.timestamp;
+            if (incoming.time) out.time = incoming.time;
+        };
         // Category (+ its action/reason)
         const cat = resolveCategoryMerge(local.category, incoming.category, resolutions.category);
         if (cat.take) {
             note('category', local.category || '', incoming.category);
             out.category = incoming.category;
-            if (incoming.action && incoming.action !== local.action) { note('action', local.action || '', incoming.action); out.action = incoming.action; }
-            if (incoming.reason && incoming.reason !== local.reason) { note('reason', local.reason || '', incoming.reason); out.reason = incoming.reason; }
             out.fts.category = Math.max(_fieldTime(incoming, 'category') || 0, Date.now());
+            takeAssessment();
         } else if (cat.conflict) {
             conflicts.push({ field: 'category', local: local.category, incoming: incoming.category, why: cat.why });
-        }
+        } else if (incoming.category && incoming.category === local.category && incoming.timestamp && incoming.timestamp > (local.timestamp || 0)) takeAssessment(); // the same category, triaged again later
+        // A time of death goes with the Dead category only, never on its own (as todAfterChange does for a re-triage).
+        const incTod = incoming.category === 'DEAD' ? incoming.tod || '' : '';
+        const todT = _fieldTime(incoming, 'tod'), locTodT = _fieldTime(local, 'tod');
+        const takeTod = incTod && (cat.take || !local.tod || (todT !== null && (locTodT === null || todT > locTodT)));
+        const tod = out.category !== 'DEAD' ? '' : takeTod ? incTod : cat.take ? '' : local.tod || '';
+        if (tod !== (local.tod || '')) { note('tod', local.tod || '', tod); out.tod = tod; if (takeTod && todT !== null) out.fts.tod = todT; }
         // Demographics: identity-critical — fill if empty, otherwise conflict unless operator chose.
         if (incoming.demos && incoming.demos !== local.demos) {
             if (!local.demos || resolutions.demos === 'incoming') { note('demos', local.demos || '', incoming.demos); out.demos = incoming.demos; }
@@ -487,6 +512,7 @@
         // Allergies: union — never drop an allergy.
         const al = mergeAllergiesText(local.allergies, incoming.allergies);
         if (al.changed) { note('allergies', local.allergies || '', al.text); out.allergies = al.text; }
+        if (al.conflict) conflicts.push({ field: 'allergies', local: local.allergies, incoming: incoming.allergies, why: 'allergy records differ, so both are kept — check which is right' });
         // Notes: bounded, no nesting.
         const nt = mergeNotesText(local.notes, incoming.notes, sender);
         if (nt.changed) { note('notes', local.notes || '', nt.text); out.notes = nt.text; }
@@ -502,6 +528,18 @@
         });
         if (incoming.highRisk && !local.highRisk) { note('highRisk', false, true); out.highRisk = true; }
         if (incoming.evacuated && !local.evacuated) { note('evacuated', false, true); out.evacuated = true; if (incoming.evacAt) out.evacAt = incoming.evacAt; }
+        else if (incoming.evacuated && local.evacuated && !local.evacAt && incoming.evacAt) out.evacAt = incoming.evacAt;
+        // At the casualty clearing station: the newer mark or undo wins. A "false" with no time only means the sender
+        // never marked it, so it never undoes a mark made here.
+        const incCcsT = _fieldTime(incoming, 'atCcs') || (incoming.atCcs ? incoming.ccsAt || null : null);
+        const locCcsT = _fieldTime(local, 'atCcs') || (local.atCcs ? local.ccsAt || null : null);
+        const incCcsNewer = incCcsT !== null && (locCcsT === null || incCcsT > locCcsT);
+        if (incoming.atCcs && !local.atCcs && (incCcsNewer || locCcsT === null)) {
+            note('atCcs', false, true); out.atCcs = true; out.ccsAt = incoming.ccsAt || incCcsT || null;
+            if (incCcsT !== null) out.fts.atCcs = incCcsT;
+        } else if (incoming.atCcs === false && local.atCcs && incCcsNewer) {
+            note('atCcs', true, false); out.atCcs = false; out.ccsAt = null; out.fts.atCcs = incCcsT;
+        } else if (incoming.atCcs && local.atCcs && !local.ccsAt && incoming.ccsAt) out.ccsAt = incoming.ccsAt;
         if (!out.tool && incoming.tool) out.tool = incoming.tool;
         if (!out.uid && incoming.uid) out.uid = incoming.uid;
         if (incoming.createdAt && (!out.createdAt || incoming.createdAt < out.createdAt)) out.createdAt = incoming.createdAt;
@@ -656,10 +694,12 @@
             return `[${m.side ? m.side + ' ' : ''}${m.region}${lbl}${sev} @ ${m.time}]`;
         }).join(' ');
     }
+    const INJURIES_MAX = 60; // as for interventions
     function sanitiseInjuries(marks) {
         if (!Array.isArray(marks)) return [];
         const out = [];
         for (const m of marks) {
+            if (out.length >= INJURIES_MAX) break;
             if (!m || typeof m !== 'object') continue;
             const x = typeof m.x === 'number' ? m.x : 0;
             const y = typeof m.y === 'number' ? m.y : 0;
@@ -948,9 +988,13 @@
         const out = [];
         const seen = new Set();
         for (const item of ([]).concat(a || [], b || [])) {
-            const loc = normaliseLocation(item.location || item);
-            if (!loc && !item) continue;
-            const merged = Object.assign({}, loc || {}, item || {});
+            const loc = normaliseLocation(item && (item.location || item));
+            if (!item || typeof item !== 'object') continue;
+            // Only the known fields, at a safe length: a record from another phone could carry anything here.
+            const merged = Object.assign({}, loc || {});
+            const at = _num(item.at);
+            if (at !== null) merged.at = at;
+            [['user', 60], ['triager', 60], ['reason', 80], ['action', 80]].forEach(([f, max]) => { const v = _str(item[f], max); if (v) merged[f] = v; });
             const k = locationHistoryKey(merged);
             if (!seen.has(k)) { seen.add(k); out.push(merged); }
         }
@@ -1291,8 +1335,20 @@
     // e.g. iPhones on iOS < 16.4, so they can still receive compressed QR handovers.
     function _jsInflate() {
         const g = (typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : null));
-        return g && g.pako && typeof g.pako.inflate === 'function' ? g.pako.inflate : null;
+        if (!g || !g.pako || typeof g.pako.Inflate !== 'function') return null;
+        return (bytes) => {
+            const inf = new g.pako.Inflate();
+            const keep = inf.onData;
+            let total = 0;
+            inf.onData = function (chunk) { total += chunk.length; if (total > INFLATED_MAX_BYTES) throw new Error(TOO_LARGE_MSG); keep.call(inf, chunk); };
+            inf.push(bytes, true);
+            if (inf.err) throw new Error(inf.msg || 'Damaged transfer');
+            return inf.result;
+        };
     }
+    // A few bytes can be made to unpack to gigabytes and freeze the phone. A full 3,000-casualty transfer is well under this.
+    const INFLATED_MAX_BYTES = 32 * 1024 * 1024;
+    const TOO_LARGE_MSG = 'The transfer is too large to open';
     async function decodeTransportText(text) {
         if (!isCompressedTransport(text)) return text;
         const bytes = base64ToBytes(text.slice(6));
@@ -1302,7 +1358,19 @@
             return new TextDecoder().decode(inflate(bytes));
         }
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-        const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+        const reader = stream.getReader();
+        const parts = [];
+        let total = 0;
+        for (;;) {
+            const r = await reader.read();
+            if (r.done) break;
+            total += r.value.length;
+            if (total > INFLATED_MAX_BYTES) { try { await reader.cancel(); } catch (e) {} throw new Error(TOO_LARGE_MSG); }
+            parts.push(r.value);
+        }
+        const buf = new Uint8Array(total);
+        let at = 0;
+        parts.forEach(p => { buf.set(p, at); at += p.length; });
         return new TextDecoder().decode(buf);
     }
 
@@ -1949,7 +2017,7 @@
         CATEGORIES.forEach(c => {
             const col = CATEGORY_INFO[c].colour.replace('#', '');
             const abgr = 'ff' + col.slice(4, 6) + col.slice(2, 4) + col.slice(0, 2);
-            out += `<Style id="cat-${c}"><IconStyle><color>${abgr}</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\n`;
+            out += `<Style id="cat-${c}"><IconStyle><color>${abgr}</color><scale>1.2</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\n`;
         });
         pts.forEach(p => {
             out += `<Placemark><name>${_xml(p.id)} ${_xml(categoryShort(p.category))}</name><description>${_xml(_pointDesc(p))}</description><styleUrl>#cat-${_xml(p.category)}</styleUrl>${p.timestamp ? `<TimeStamp><when>${new Date(p.timestamp).toISOString()}</when></TimeStamp>` : ''}<Point><coordinates>${p.lng.toFixed(7)},${p.lat.toFixed(7)},0</coordinates></Point></Placemark>\n`;
@@ -2284,7 +2352,9 @@
         const ccs = recs.map(r => r.ccsAt).filter(Boolean);
         row('firstCcs', 'First casualty at the casualty clearing station', minOf(ccs), ccs.length ? `${ccs.length} reached the casualty clearing station` : '');
         const evac = recs.map(evacTime).filter(Boolean);
-        row('firstEvac', 'First casualty left the scene', minOf(evac));
+        // No departure time (an older phone's QR did not send it): evacTime uses a later time, so say it is an estimate.
+        const evacGuess = recs.filter(r => r.evacuated && !r.evacAt).length;
+        row('firstEvac', 'First casualty left the scene', minOf(evac), evacGuess ? `${evacGuess} with no departure time recorded, so estimated` : '');
         const onScene = recs.filter(r => !r.evacuated && r.category !== 'DEAD').length;
         row('lastEvac', 'Last living casualty left the scene', onScene ? null : maxOf(evac), onScene ? `${onScene} living casualt${onScene === 1 ? 'y' : 'ies'} still on scene` : `${evac.length} evacuated`);
         // Scene time for P1s: from first record to leaving, as a median, because one long extrication skews a mean.

@@ -4,3 +4,10 @@
 /tests/*          /   404!
 /android/*        /   404!
 /.github/*        /   404!
+/docs/*           /   404!
+/README.md        /   404!
+/package.json     /   404!
+/package-lock.json /  404!
+/netlify.toml     /   404!
+/firestore.rules  /   404!
+/.gitignore       /   404!
