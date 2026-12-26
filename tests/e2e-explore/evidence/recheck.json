@@ -1,0 +1,61 @@
+{
+  "chromium": "159.0.8154.112",
+  "runs": [
+    {
+      "journey": "linked",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "joinStatus": 200
+      },
+      "events": {
+        "device1 external blocked": 6,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 6,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 6
+      },
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "joinStatus": 200
+      },
+      "events": {
+        "device1 external blocked": 12,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 12,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 12
+      },
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "joinStatus": 200
+      },
+      "events": {
+        "device1 external blocked": 12,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 12,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 12
+      },
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "joinStatus": 200
+      },
+      "events": {
+        "device1 external blocked": 6,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 6,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 6
+      },
+      "completed": true
+    }
+  ]
+}

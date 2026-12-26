@@ -2795,7 +2795,7 @@
     }
     let _lastSaveError = null;
     let _wiped = false;   // set by the full reset: nothing may be written back while the app reloads
-    function saveState() {
+    function saveState(closing) {
         if (_wiped) return Promise.resolve(false);
         if (isStaleCopy()) {
             _saveRefused = true;
@@ -2819,14 +2819,14 @@
             // If the write fails, reconnect once and retry: iOS Safari can drop the database
             // connection while the app is in the background ("Connection to Indexed Database
             // server lost"), after which every write fails until the connection is reopened.
-            return _idbWrite(payload).catch(err => _reopenDatabase().then(() => _idbWrite(payload)).catch(err2 => { throw err2 || err; }))
+            return _idbWrite(payload, closing).catch(err => _reopenDatabase().then(() => _idbWrite(payload)).catch(err2 => { throw err2 || err; }))
                 .then(() => { if (_fallbackToClear) { _fallbackToClear = false; ls(FALLBACK_KEY, null); } markSaved(); return true; })
                 .catch(e => { saveFailed((e && e.message) || 'write aborted'); return false; });
         }
         try { localStorage.setItem(FALLBACK_KEY, JSON.stringify(payload)); markSaved(); return Promise.resolve(true); }
         catch (e) { saveFailed(e.message); return Promise.resolve(false); }
     }
-    function _idbWrite(payload) {
+    function _idbWrite(payload, closing) {
         return new Promise((resolve, reject) => {
             try {
                 if (!db) throw new Error('database connection closed');
@@ -2835,6 +2835,7 @@
                 Object.keys(payload).forEach(k => store.put(payload[k], k));
                 tx.oncomplete = () => resolve();
                 tx.onerror = tx.onabort = () => reject(tx.error || new Error('write aborted'));
+                if (closing && tx.commit) tx.commit();   // do not wait for the page, which is going: the write would be dropped
             } catch (e) { reject(e); }
         });
     }
@@ -2925,11 +2926,11 @@
     function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') { if (ls('mit_wakelock') !== 'false') requestWakeLock(); }
-        else { try { commitDirtyFields('App hidden'); } catch (e) {} if (!isStaleCopy()) saveState(); }
+        else { let kept = false; try { commitDirtyFields('App hidden'); kept = keepTypedPlace(); } catch (e) {} if (!isStaleCopy()) saveState(kept); }
         refreshStaleCopy();
     });
     window.addEventListener('focus', refreshStaleCopy);
-    window.addEventListener('pagehide', () => { try { commitDirtyFields('App closing'); } catch (e) {} if (!isStaleCopy()) saveState(); });
+    window.addEventListener('pagehide', () => { let kept = false; try { commitDirtyFields('App closing'); kept = keepTypedPlace(); } catch (e) {} if (!isStaleCopy()) saveState(kept); });
 
     function triggerHaptic(type) {
         if (!navigator.vibrate) return;
@@ -3353,6 +3354,7 @@
             confidence: $('p-location-confidence').value || ((currentEntry() || {}).locationConfidence || 'unknown'),
         };
     }
+    function coordsValid(f) { return Math.abs(parseFloat(f.lat)) <= 90 && Math.abs(parseFloat(f.lng)) <= 180; }
     // Applies the location form ONLY if something actually changed. Unchanged coordinates keep their
     // original GPS timestamp and source (previously every blur re-stamped them and grew the history).
     function applyLocationFormToEntry(entry, reason) {
@@ -3363,7 +3365,7 @@
             (f.acc !== '' && Number(f.acc) !== Number(cur.acc)));
         const labelsChanged = f.sector !== (entry.sector || '') || f.landmark !== (entry.landmark || '') || f.floor !== (entry.floor || '') || f.area !== (entry.area || '') || f.confidence !== (entry.locationConfidence || 'unknown');
         if (!coordsChanged && !labelsChanged) return false;
-        if (coordsChanged && (isNaN(parseFloat(f.lat)) || isNaN(parseFloat(f.lng)) || Math.abs(parseFloat(f.lat)) > 90 || Math.abs(parseFloat(f.lng)) > 180)) {
+        if (coordsChanged && !coordsValid(f)) {
             showToast('Latitude/longitude not valid — not saved.', { alert: true });
             return false;
         }
@@ -3377,6 +3379,15 @@
         if (coordsChanged) entry.locationConfidence = f.confidence === 'gps-exact' ? 'manual-corrected' : f.confidence;
         touch(entry, ['sector', 'landmark', 'floor', 'area', 'locationConfidence', 'location']);
         logAudit('LOCATION_UPDATE', entry.id, `${reason}: ${locationLabel(entry)}`, Date.now(), { uid: entry.uid });
+        return true;
+    }
+    // The app is being hidden or closed with the cursor still in a place box, so the browser has not sent its change.
+    // Not for the coordinate boxes: half a latitude is a different place. True if something was kept, so must be saved now.
+    function keepTypedPlace() {
+        const f = document.activeElement, entry = currentEntry();
+        if (!entry || !f || !f.classList.contains('loc-field') || /^p-loc-/.test(f.id)) return false;
+        if (!applyLocationFormToEntry(entry, 'Location edited')) return false;
+        refreshCurrentPatientLocationStatus();
         return true;
     }
     function onLocationFieldChange() {
@@ -3452,13 +3463,20 @@
     function applyLocationQuickAction(action) {
         const entry = currentEntry();
         if (!entry) return;
+        const useGps = action === 'Found at current location' && freshPosition();
+        const typed = readLocationFormValues();
+        // A position that was refused stays on the form to be put right: the move must not go down with the old one.
+        if (!useGps && (typed.lat || typed.lng) && !coordsValid(typed)) {
+            showToast('Latitude/longitude not valid. Nothing recorded. Correct them, or clear both to keep the last position.', { alert: true, long: true });
+            return;
+        }
         if (action === 'At CCS/loading area') {
             if (!$('p-sector').value) $('p-sector').value = 'Casualty clearing station';
             if (!$('p-area').value) $('p-area').value = 'Loading area';
             markAtCcs(entry, 'move recorded');
             if ($('p-sector').value !== entry.sector) $('p-sector').value = entry.sector; // as toggleCcs does, or the form value wins below
         }
-        if (action === 'Found at current location' && freshPosition()) { useCurrentGpsForPatient(action); return; }
+        if (useGps) { useCurrentGpsForPatient(action); return; }
         const changed = applyLocationFormToEntry(entry, action);
         if (action === 'Loaded/evacuated/destination' && !entry.evacuated) {
             commitDirtyFields('Evacuation');
@@ -4000,7 +4018,7 @@
         const isLog = id === 'log-screen';
         dash.classList.toggle('log', isLog);   // the log shows on scene / total in the same compact strip
         $('evac-summary').style.display = isLog ? 'block' : 'none';
-        setText('dash-legend', isLog ? 'On scene / total' : 'On scene and not handed over (totals in the Casualty log)');
+        setText('dash-legend', isLog ? 'On scene and not handed over / total' : 'On scene and not handed over (totals in the Casualty log)');
         $('oh-primary').textContent = id === 'result-screen' ? 'Next casualty' : 'Triage';
         // A pending re-triage / correction never lingers: leaving the relevant screens cancels it.
         if (pendingReTriageUid && id !== 'home-screen' && id !== 'question-screen') pendingReTriageUid = null;
@@ -4045,15 +4063,15 @@
         const val = cleanTagCode($('manual-id-input').value);
         if (!val) { showToast('Please enter an ID'); return; }
         $('manual-id-input').value = val;
-        const squash = x => String(x || '').replace(/\s+/g, '').toUpperCase();
-        const existing = liveRecords().find(e => e.id === val) || liveRecords().find(e => squash(e.id) === squash(val));
+        const existing = findByTag(val);
         if (existing) {
-            const again = await inAppConfirm({ title: `${existing.id} already exists`, message: `This ID belongs to a casualty already on this phone (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME casualty? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same casualty — re-triage', cancelLabel: 'Different casualty — re-enter ID' });
+            const byId = existing.id.replace(/\s+/g, '').toUpperCase() === val.replace(/\s+/g, '');
+            const again = await inAppConfirm({ title: byId ? `${existing.id} already exists` : `Tag ${val} is already on ${existing.id}`, message: `This ${byId ? 'ID' : 'tag number'} belongs to a casualty already on this phone (${catShort(existing.category)}, triaged ${fmtTime(existing.createdAt || existing.timestamp)} by ${existing.triager || 'unknown'}).\n\nIs this the SAME casualty? Re-triage updates that record. Otherwise cancel and check the tag.`, okLabel: 'Same casualty — re-triage', cancelLabel: 'Different casualty — re-enter ID' });
             if (!again) { $('manual-id-input').focus(); return; }
             const rt = MITTLib.canReTriage(userRole, existing.category);
             if (!rt.ok) { $('manual-id-modal').style.display = 'none'; showBlockingError('Clinician needed', rt.why); return; }
             pendingReTriageUid = existing.uid;
-            logAudit('RETRIAGE_STARTED', existing.id, `Manual ID matched existing record. Prev category: ${catShort(existing.category)}`, Date.now(), { uid: existing.uid });
+            logAudit('RETRIAGE_STARTED', existing.id, `${byId ? 'Manual ID' : `Tag ${val}`} matched existing record. Prev category: ${catShort(existing.category)}`, Date.now(), { uid: existing.uid });
         }
         currentPatientId = existing ? existing.id : val;
         $('manual-id-modal').style.display = 'none';
@@ -5489,7 +5507,11 @@
     function scanTagForNewPatient() { $('manual-id-modal').style.display = 'none'; _tagTarget = 'new'; _tagDone = false; scanMode = 'TAG'; startScanner(); }
     function scanTagForCurrent() { if (!currentEntry()) return; commitDirtyFields('Scan tag'); _tagTarget = 'current'; _tagDone = false; scanMode = 'TAG'; startScanner(); }
     function scanCardNumber() { if (!currentEntry()) return; commitDirtyFields('Scan card'); _tagTarget = 'card'; _tagDone = false; scanMode = 'CARD'; startScanner(); }
-    function findByTag(code) { return liveRecords().find(e => e.id === code || (e.cardNo && e.cardNo.toUpperCase() === code)) || null; }
+    // The casualty with this tag, as their ID or as the card number written on their record. Spaces and capitals do not matter.
+    function findByTag(code) {
+        const squash = x => String(x || '').replace(/\s+/g, '').toUpperCase(), live = liveRecords(), q = squash(code);
+        return live.find(e => e.id === code) || live.find(e => squash(e.id) === q) || live.find(e => e.cardNo && squash(e.cardNo) === q) || null;
+    }
     async function handleTagScan(raw, how) {
         const code = cleanTagCode(raw);
         if (!code) { showToast('Nothing readable in that code'); return; }
@@ -5933,7 +5955,8 @@
         entry.handoverLog = (entry.handoverLog || []).concat([{ to: rcv, device: payload.dev || '', at: Date.now(), by: triagerName, method: 'qr-ack', hash: payload.ph || '', state }]);
         touch(entry, ['handoverTo']);
         logAudit(state === 'accepted' ? 'HANDOVER_ACCEPTED' : 'HANDOVER_ACCEPTED_OUTDATED', entry.id, `By ${rcv}${payload.dev ? ' device ' + payload.dev : ''}; hash ${payload.ph || '-'}${note ? '; ' + note : ''}`, Date.now(), { uid: entry.uid });
-        saveState();
+        saveState(); updateDashboard();
+        if ($('log-screen').classList.contains('active')) showLog();
         closeHandoverFlow();
         if (state === 'accepted') showAckResult(true, 'Handover accepted', `${entry.id} handover to ${rcv} confirmed and audited.${note ? ' ' + note : ''}`);
         else showAckResult(false, 'Receiver has an older version', `${entry.id}: ${note}`);
@@ -6378,7 +6401,8 @@
             touch(e, ['handoverTo']);
         });
         logAudit(complete ? 'TRANSFER_CONFIRMED' : 'TRANSFER_CONFIRMED_MISMATCH', '-', `Transfer ${ack.tid}: receiver ${ack.rcv}${ack.dev ? ' device ' + ack.dev : ''} confirmed ${ack.n} record(s) (sent ${sent.count}); patients ${sent.ids.join(', ')}${changed.length ? `; changed since the codes were made: ${changed.join(', ')}` : ''}`, Date.now());
-        saveState();
+        saveState(); updateDashboard();
+        if ($('log-screen').classList.contains('active')) showLog();
         closeAllTransferModal();
         if (complete && changed.length) showAckResult(false, `Receiver has an older version of ${nCasualties(changed.length)}`, `${ack.rcv} received all ${nCasualties(sent.count)}, but ${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ` and ${changed.length - 5} more` : ''} changed on this phone after the codes were made. This phone keeps the reminders for ${changed.length === 1 ? 'it' : 'them'}. Open ${changed.length === 1 ? 'the casualty' : 'each one'} and show the QR again.`);
         else if (complete) showAckResult(true, 'Transfer confirmed', `${ack.rcv} received all ${nCasualties(sent.count)} (${ack.imp || 0} new, ${ack.mrg || 0} updated on their phone).`);
@@ -6533,7 +6557,7 @@
             if (f === '__alerts' && !alertUids.has(e.uid) && !dups.has(e.id)) return false;
             if (f && f.indexOf('__') !== 0 && e.category !== f) return false;
             if (!q) return true;
-            return [e.id, e.cardNo, e.triager, e.sector, e.landmark, e.area, e.notes, e.demos, e.allergies, e.hospitalId, e.evacDest, e.evacVehicle, catShort(e.category), e.reason].join(' ').toLowerCase().includes(q);
+            return [e.id, e.cardNo, e.triager, e.sector, e.landmark, e.floor && 'Floor ' + e.floor, e.area, e.notes, e.demos, e.allergies, e.hospitalId, e.evacDest, e.evacVehicle, catShort(e.category), e.reason].join(' ').toLowerCase().includes(q);
         });
         const byNeed = attentionOrder(now);
         rows.sort((a, b) => f === '__alerts' ? byNeed(a.e, b.e) : (b.e.timestamp || 0) - (a.e.timestamp || 0));
@@ -6609,7 +6633,7 @@
         let csv = '';
         let name;
         if (type === 'SNAPSHOT') {
-            const cols = ['Patient_ID', 'Record_UID', 'Incident_Code', 'Created_ISO', 'Created_By', 'Created_On_Device', 'Last_Triage_ISO', 'Tool', 'Category', 'Category_Label', 'Reason', 'Action', 'Last_Triager', 'Triage_History', 'Time_Of_Death', 'Sector', 'Landmark', 'Floor', 'Area', 'Location_Confidence', 'Lat', 'Lng', 'GPS_Accuracy_m', 'Location_Timestamp_ISO', 'Location_History_Count', 'Hospital_ID', 'Age_Sex', 'Allergies', 'Clinical_Notes', 'Interventions', 'Injuries', 'High_Risk', 'Evacuated', 'Destination', 'Vehicle', 'Handover_State', 'Handover_To', 'Handover_At_ISO', 'Received_From', 'Last_Reassessed_ISO', 'Reassess_Outcome', 'Open_Import_Differences', 'Duplicate_ID_Warning', 'Recorded_In_Error_ISO', 'Recorded_In_Error_By', 'Last_Updated_ISO', 'Export_Device', 'Exported_ISO', 'Training_Mode'];
+            const cols = ['Patient_ID', 'Record_UID', 'Incident_Code', 'Created_ISO', 'Created_By', 'Created_On_Device', 'Last_Triage_ISO', 'Tool', 'Category', 'Category_Label', 'Reason', 'Action', 'Last_Triager', 'Triage_History', 'Time_Of_Death', 'Sector', 'Landmark', 'Floor', 'Area', 'Location_Confidence', 'Lat', 'Lng', 'GPS_Accuracy_m', 'Location_Timestamp_ISO', 'Location_History_Count', 'Hospital_ID', 'Age_Sex', 'Allergies', 'Clinical_Notes', 'Interventions', 'Injuries', 'High_Risk', 'Evacuated', 'Destination', 'Vehicle', 'Handover_State', 'Handover_To', 'Handover_At_ISO', 'Received_From', 'Last_Reassessed_ISO', 'Reassess_Outcome', 'Open_Import_Differences', 'Duplicate_ID_Warning', 'Recorded_In_Error_ISO', 'Recorded_In_Error_By', 'Last_Updated_ISO', 'Export_Device', 'Exported_ISO', 'Training_Mode', 'Triage_Card_No'];
             csv += cols.join(',') + '\n';
             const dups = duplicateIdSet();
             const exportedAt = iso(Date.now());
@@ -6618,7 +6642,7 @@
                 const th = (r.triageHistory || []).map(t => `${iso(t.ts)} ${t.kind || 'triage'} ${catShort(t.category)} (${t.reason || ''}) by ${t.by || '?'}`).join(' | ');
                 const ints = Object.entries(r.interventions || {}).map(([k, v]) => `${k} @ ${v && v.ts ? iso(v.ts) : (v && v.time) || '?'}${v && v.by ? ' by ' + v.by : ''}`).join('; ');
                 const conflicts = (r.importConflicts || []).filter(c => !c.resolved).map(c => `${c.field}: local ${c.local} / incoming ${c.incoming} from ${c.from}`).join('; ');
-                const vals = [r.id, r.uid, r.incidentCode, iso(r.createdAt || r.timestamp), r.createdBy || r.triager, r.deviceId, iso(r.timestamp), r.tool, r.category, catLabel(r.category), r.reason, r.action, r.triager, th, r.tod, r.sector, r.landmark, r.floor, r.area, r.locationConfidence, loc.lat, loc.lng, loc.acc, iso(loc.timestamp), (r.locationHistory || []).length, r.hospitalId, r.demos, r.allergies, r.notes, ints, MITTLib.injuriesToText(r.injuries || []), r.highRisk ? 'YES' : 'NO', r.evacuated ? 'YES' : 'NO', r.evacDest, r.evacVehicle, r.handoverState, r.handoverTo, iso(r.handoverAt), r.receivedFrom, iso(r.lastReassessed), r.reassessOutcome, conflicts, !r.voidedAt && dups.has(r.id) ? 'YES' : '', r.voidedAt ? iso(r.voidedAt) : '', r.voidedBy, iso(r.updatedAt), deviceId, exportedAt, TRAINING ? 'YES' : 'NO'];
+                const vals = [r.id, r.uid, r.incidentCode, iso(r.createdAt || r.timestamp), r.createdBy || r.triager, r.deviceId, iso(r.timestamp), r.tool, r.category, catLabel(r.category), r.reason, r.action, r.triager, th, r.tod, r.sector, r.landmark, r.floor, r.area, r.locationConfidence, loc.lat, loc.lng, loc.acc, iso(loc.timestamp), (r.locationHistory || []).length, r.hospitalId, r.demos, r.allergies, r.notes, ints, MITTLib.injuriesToText(r.injuries || []), r.highRisk ? 'YES' : 'NO', r.evacuated ? 'YES' : 'NO', r.evacDest, r.evacVehicle, r.handoverState, r.handoverTo, iso(r.handoverAt), r.receivedFrom, iso(r.lastReassessed), r.reassessOutcome, conflicts, !r.voidedAt && dups.has(r.id) ? 'YES' : '', r.voidedAt ? iso(r.voidedAt) : '', r.voidedBy, iso(r.updatedAt), deviceId, exportedAt, TRAINING ? 'YES' : 'NO', r.cardNo];
                 csv += vals.map(C).join(',') + '\n';
             });
             name = `${filePrefix()}casualty_register_${deviceId}_${stamp()}.csv`;
@@ -6645,18 +6669,18 @@
     function printLog() {
         commitDirtyFields('Print log');
         if (!incidentLog.length) { showToast('No casualties to print yet.'); return; }
-        const now = Date.now(), area = $('print-area'), c = categoryCounts(incidentLog);
+        const now = Date.now(), area = $('print-area'), live = liveRecords(), voided = incidentLog.length - live.length, c = categoryCounts(live);
         const when = ts => ts ? `${new Date(ts).toLocaleDateString('en-GB')} ${fmtTimeZone(ts)}` : '';
         clearChildren(area);
         area.className = 'print-log'; area.style.display = 'block';
         area.appendChild(el('div', { className: 'pl-mark', text: TRAINING ? 'TRAINING RECORDS. Made-up or practice casualties.' : 'For training and exercise use only. Not a clinical record.' }));
         area.appendChild(el('h1', { text: 'Casualty log' }));
         area.appendChild(el('p', { text: `Incident ${incidentCode || 'code not set'}. Phone ${deviceId}. Printed by ${triagerName || 'no name'} on ${when(now)}.` }));
-        area.appendChild(el('p', { text: `${incidentLog.length} record${incidentLog.length === 1 ? '' : 's'}: ` + ['P1', 'P2', 'P3', 'NOT_BREATHING', 'DEAD', 'P1_HOLD'].filter(k => k !== 'P1_HOLD' || (c[k] && c[k].total)).map(k => `${catShort(k)} ${c[k] ? c[k].total : 0}`).join(', ') + `. Evacuated ${incidentLog.filter(r => r.evacuated).length}.` }));
+        area.appendChild(el('p', { text: `${live.length} record${live.length === 1 ? '' : 's'}${voided ? ` (+${voided} recorded in error)` : ''}: ` + ['P1', 'P2', 'P3', 'NOT_BREATHING', 'DEAD', 'P1_HOLD'].filter(k => k !== 'P1_HOLD' || (c[k] && c[k].total)).map(k => `${catShort(k)} ${c[k] ? c[k].total : 0}`).join(', ') + `. Evacuated ${live.filter(r => r.evacuated).length}.` }));
         const body = incidentLog.slice().sort((a, b) => (a.createdAt || a.timestamp || 0) - (b.createdAt || b.timestamp || 0)).map(r => {
             const ints = Object.entries(r.interventions || {}).map(([k, v]) => `${k} ${v && v.ts ? when(v.ts) : (v && v.time) || ''}`.trim());
             const more = [r.demos, r.allergies && `Allergies: ${r.allergies}`, ints.length && `Interventions: ${ints.join('; ')}`, (r.injuries || []).length && `Injuries: ${MITTLib.injuriesToText(r.injuries)}`, r.notes, r.evacuated && `Evacuated${r.evacVehicle ? ' by ' + r.evacVehicle : ''}${r.evacDest ? ' to ' + r.evacDest : ''}`, r.handoverTo && `Handed over to ${r.handoverTo}`].filter(Boolean).join('. ');
-            return el('tr', null, [r.id + (r.cardNo ? ` (card ${r.cardNo})` : '') + (r.voidedAt ? ' (recorded in error)' : ''), when(r.createdAt || r.timestamp), when(r.timestamp), `${catShort(r.category)}${r.tool ? ' (' + r.tool + ')' : ''}`, r.reason || '', [r.sector, r.landmark, r.area].filter(Boolean).join(', '), more, r.triager || ''].map(t => el('td', { text: t })));
+            return el('tr', null, [r.id + (r.cardNo ? ` (card ${r.cardNo})` : '') + (r.voidedAt ? ' (recorded in error)' : ''), when(r.createdAt || r.timestamp), when(r.timestamp), `${catShort(r.category)}${r.tool ? ' (' + r.tool + ')' : ''}`, r.reason || '', [r.sector, r.landmark, r.floor && 'Floor ' + r.floor, r.area].filter(Boolean).join(', '), more, r.triager || ''].map(t => el('td', { text: t })));
         });
         area.appendChild(el('table', null, [el('thead', null, [el('tr', null, ['Casualty', 'First seen', 'Last triage', 'Category', 'Reason', 'Place', 'Details', 'By'].map(t => el('th', { text: t })))]), el('tbody', null, body)]));
         logAudit('LOG_PRINTED', '-', `${incidentLog.length} records`, now);
@@ -6846,7 +6870,6 @@
     function clearMethaneForm() {
         ['m-loc', 'm-type', 'm-haz', 'm-acc', 'm-num', 'm-svc'].forEach(id => { $(id).value = ''; });
         $('m-decl').value = 'Standby';
-        _tallyLast = [];
     }
     function showMethane() { tallyRender(); showScreen('methane-screen'); }
     function showMethaneHistory() {
@@ -6864,13 +6887,12 @@
         $('m-num').value = `Total: ${liveRecords().length} (P1 ${c.P1.total}, P2 ${c.P2.total}, P3 ${c.P3.total}, Not Breathing ${c.NOT_BREATHING.total}, Dead ${c.DEAD.total}${c.P1_HOLD.total ? ', P1 Hold ' + c.P1_HOLD.total : ''}) as at ${fmtTime(Date.now())} on this phone`;
     }
     // ---------- Rough count before triage ----------
-    let _tallyLast = [];
     function tallyGet() { const t = lsJSON('mit_tally', null); return t && typeof t === 'object' ? t : { walking: 0, lying: 0, dead: 0, at: 0 }; }
     function toggleTally(force) { const box = $('tally-box'); const open = force !== undefined ? !!force : box.style.display === 'none'; box.style.display = open ? '' : 'none'; $('btn-tally').setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) tallyRender(); }
     function tallyRender() { const t = tallyGet(); ['walking', 'lying', 'dead'].forEach(k => setText('tally-' + k, String(t[k] || 0))); }
     function tallySave(t) { t.at = Date.now(); ls('mit_tally', JSON.stringify(t)); tallyRender(); }
-    function tallyAdd(k) { const t = tallyGet(); t[k] = (t[k] || 0) + 1; _tallyLast.push(k); tallySave(t); triggerHaptic('tap'); }
-    function tallyUndo() { const k = _tallyLast.pop(); if (!k) { showToast('Nothing to undo'); return; } const t = tallyGet(); t[k] = Math.max(0, (t[k] || 0) - 1); tallySave(t); }
+    function tallyAdd(k) { const t = tallyGet(); t[k] = (t[k] || 0) + 1; t.taps = (t.taps || []).concat(k); tallySave(t); triggerHaptic('tap'); }
+    function tallyUndo() { const t = tallyGet(), k = (t.taps || []).pop(); if (!k) { showToast('Nothing to undo'); return; } t[k] = Math.max(0, (t[k] || 0) - 1); tallySave(t); }
     function tallyToMethane() {
         const t = tallyGet();
         if (!(t.walking || t.lying || t.dead)) { showToast('Tap Walking, Lying or Dead? once for each casualty you can see first.'); return; }

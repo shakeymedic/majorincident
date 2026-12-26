@@ -54,7 +54,7 @@ async function test(name, fn) {
 (async () => {
     const srv = await serve();
     const url = `http://localhost:${srv.address().port}/index.html`;
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
     const errors = [];
     async function device(name, opts) {
         const ctx = await browser.newContext(Object.assign({ acceptDownloads: true, serviceWorkers: 'block', geolocation: { latitude: 53.4808, longitude: -2.2426, accuracy: 8 }, permissions: ['geolocation'] }, opts || {}));
@@ -3623,6 +3623,232 @@ async function test(name, fn) {
         const g = await L1.evaluate(async s => (await fetch('/api/incident/' + s.code, { headers: { 'x-incident-pin': s.pin } })).json(), inc);
         assert.ok(!g.devices.some(d => d.triager === 'Real use'));
         await L1._ctx.close();
+    });
+    console.log('\ne2e: exploratory findings (docs/perplexity-e2e-findings.md)');
+    // One receiver accepts the casualty open on the sender; the sender then scans the confirmation.
+    async function handOverOne(from, to) {
+        await from.evaluate(() => generatePatientQR());
+        await page_visible(from, '#qr-modal');
+        await scan(to, await qrText(from));
+        await page_visible(to, '#preview-modal');
+        await to.click('#btn-accept-preview');
+        await page_visible(to, '#qr-modal');
+        const ack = await qrText(to);
+        await from.evaluate(() => closeQR());
+        await from.evaluate(() => scanAckFromFlow());
+        await scan(from, ack);
+        await page_visible(from, '#ack-success-modal');
+        await from.evaluate(() => closeAckSuccess());
+        await to.evaluate(() => closeQR());
+    }
+    await test('E01: a paper tag already written on a record is not used again for a new casualty without asking', async () => {
+        const G = await device('E01');
+        await setup(G, 'E01');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => toggleDetails());
+        await G.evaluate(() => { const f = document.getElementById('p-card-no'); f.value = 'Tag 482'; markDirty('p-card-no'); commitDirtyFields(); });
+        const first = await G.evaluate(() => incidentLog[0].id);
+        await G.evaluate(() => { setIdMode('MANUAL'); initiateTriage('TST'); });
+        await G.fill('#manual-id-input', 'TAG482');
+        await G.press('#manual-id-input', 'Enter');
+        await G.waitForSelector('#confirm-modal', { state: 'visible', timeout: 3000 });
+        assert.ok((await G.textContent('#confirm-title')).includes(`TAG482 is already on ${first}`));
+        await G.click('#confirm-cancel');
+        assert.ok(await G.isVisible('#manual-id-modal'), 'back to the number, to check the tag');
+        assert.strictEqual(await G.evaluate(() => incidentLog.length), 1);
+        // The same casualty: the record they already have is re-triaged.
+        await G.press('#manual-id-input', 'Enter');
+        await answerDialog(G, true);
+        await G.waitForSelector('#question-screen.active');
+        assert.strictEqual(await G.textContent('#q-patient-id'), first);
+        await G.evaluate(() => handleAnswer(false)); await G.evaluate(() => handleAnswer(true));
+        assert.deepStrictEqual(await G.evaluate(() => incidentLog.map(r => [r.id, r.cardNo, r.category])), [[first, 'Tag 482', 'P1']]);
+        // Receive finds the same record from the same tag, and a tag nobody has still starts a new casualty.
+        assert.strictEqual(await G.evaluate(() => (findByTag('TAG482') || {}).id), first);
+        await G.evaluate(() => { resetToHome(); initiateTriage('TST'); });
+        await G.fill('#manual-id-input', 'TAG483');
+        await G.press('#manual-id-input', 'Enter');
+        await G.waitForSelector('#question-screen.active');
+        assert.strictEqual(await G.textContent('#q-patient-id'), 'TAG483');
+        // A record marked "recorded in error" does not hold on to its tag.
+        await G.evaluate(() => { incidentLog[0].voidedAt = Date.now(); });
+        assert.strictEqual(await G.evaluate(() => findByTag('TAG482')), null);
+        await G._ctx.close();
+    });
+    await test('E02: a confirmed hand over changes the sender\'s totals at once', async () => {
+        const S = await device('E02 sender'), R = await device('E02 receiver');
+        await setup(S, 'Unit A'); await setup(R, 'Unit B');
+        const totals = () => S.evaluate(() => [document.getElementById('count-p3').textContent, document.getElementById('evac-summary').textContent]);
+        await triage(S, 'TST', [true]);
+        await handOverOne(S, R);
+        await S.evaluate(() => showLog());
+        let t = await totals();
+        assert.strictEqual(t[0], '0 / 1'); assert.match(t[1], /Handed over: 1 /);
+        // Several at once, started from the log: the totals and the rows on screen both change.
+        await triage(S, 'TST', [true]);
+        await S.evaluate(() => showLog());
+        await S.evaluate(() => startAllPatientsQrTransfer());
+        await page_visible(S, '#all-transfer-modal');
+        for (const c of await S.evaluate(() => transferQrTexts())) await R.evaluate(t => { _scanLastCode = null; return onScanSuccess(t); }, c);
+        await page_visible(R, '#bulk-receive-modal');
+        await R.click('#btn-bulk-accept');
+        await page_visible(R, '#qr-modal');
+        await S.evaluate(() => { scanMode = 'TACK'; });
+        await scan(S, await qrText(R));
+        await page_visible(S, '#ack-success-modal');
+        t = await totals();
+        assert.strictEqual(t[0], '0 / 2'); assert.match(t[1], /Handed over: 2 /);
+        assert.strictEqual(await S.isVisible('#log-screen'), true);
+        assert.doesNotMatch(await S.textContent('#log-body'), /Not confirmed yet/);
+        await S._ctx.close(); await R._ctx.close();
+    });
+    await test('E10: the log says its totals leave out casualties handed over', async () => {
+        const G = await device('E10', { viewport: { width: 360, height: 740 } });
+        await setup(G, 'E10');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { incidentLog[0].handoverState = 'accepted'; updateDashboard(); showLog(); });
+        assert.strictEqual(await G.textContent('#count-p3'), '0 / 1');
+        assert.ok(await G.isVisible('#dash-legend'));
+        assert.strictEqual(await G.textContent('#dash-legend'), 'On scene and not handed over / total');
+        // Still at the scene, so still in the on-scene list; the other filter leaves them out.
+        await G.selectOption('#log-filter', '__onscene');
+        assert.strictEqual(await G.locator('#log-body tr.clickable-row').count(), 1);
+        await G.selectOption('#log-filter', '__nothanded');
+        assert.strictEqual(await G.locator('#log-body tr.clickable-row').count(), 0);
+        await G._ctx.close();
+    });
+    // What the print dialogue would get: the text, and each row's cells.
+    async function printed(page) {
+        await page.evaluate(() => { window._printed = null; window.print = () => { const a = document.getElementById('print-area'); window._printed = { text: a.innerText, rows: Array.from(a.querySelectorAll('tbody tr')).map(tr => Array.from(tr.children).map(td => td.textContent)) }; }; printLog(); });
+        await page.waitForFunction(() => window._printed);
+        return page.evaluate(() => window._printed);
+    }
+    await test('E03: the printed log leaves records made in error out of its totals, and still lists them', async () => {
+        const G = await device('E03');
+        await setup(G, 'E03');
+        await triage(G, 'TST', [true]);
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { const r = incidentLog[1]; r.evacuated = true; r.evacAt = Date.now(); r.voidedAt = Date.now(); updateDashboard(); });
+        const p = await printed(G);
+        assert.match(p.text, /1 record \(\+1 recorded in error\): P1 0, P2 0, P3 1, .*Evacuated 0\./);
+        assert.strictEqual(p.rows.length, 2, 'the record made in error is still listed');
+        assert.match(p.rows[1][0], /recorded in error/);
+        await G._ctx.close();
+    });
+    await test('E07: the printed log gives the floor with the place', async () => {
+        const G = await device('E07');
+        await setup(G, 'E07');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { const r = incidentLog[0]; r.sector = 'East'; r.floor = 'Mezzanine'; r.area = 'Bay 4'; });
+        assert.strictEqual((await printed(G)).rows[0][5], 'East, Floor Mezzanine, Bay 4');
+        await G._ctx.close();
+    });
+    await test('E04: a move is not recorded while the position typed is not valid', async () => {
+        const G = await device('E04');
+        await setup(G, 'E04');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { Object.assign(incidentLog[0], MITTLib.appendLocationHistory(incidentLog[0], { lat: 52.4, lng: -1.9, accuracy: 8, timestamp: Date.now(), source: 'gps-watch' }, { user: 'E04', reason: 'Test position' })); renderResultScreen(incidentLog[0], { keepDetailsOpen: true }); openPatientMore(); openSection('sec-location'); openSection('sec-location-moves'); });
+        const state = () => G.evaluate(() => ({ moves: incidentLog[0].locationHistory.length, lat: Number(locationForEntry(incidentLog[0]).lat), confirmed: auditLog.filter(a => a.action === 'LOCATION_CONFIRMED').length, ccs: !!incidentLog[0].atCcs, evacuated: !!incidentLog[0].evacuated, typed: document.getElementById('p-loc-lat').value }));
+        const tap = async name => { await G.waitForFunction(() => !document.body.classList.contains('tap-wait')); await G.click(`#sec-location button:has-text("${name}")`); };
+        const before = await state();
+        await G.fill('#p-loc-lat', '999');
+        await G.locator('#p-loc-lat').blur();
+        for (const name of ['Moved to sector/area', 'At casualty clearing station / loading area', 'Loaded / evacuated']) {
+            await tap(name);
+            assert.match(await G.textContent('#toast'), /not valid/, name);
+            assert.deepStrictEqual(await state(), Object.assign({}, before, { typed: '999' }), name);
+        }
+        // Corrected: the move is recorded with the new position.
+        await G.fill('#p-loc-lat', '52.5');
+        await tap('Moved to sector/area');
+        assert.match(await G.textContent('#toast'), /Moved to sector\/area recorded/);
+        assert.strictEqual((await state()).lat, 52.5);
+        // Unchanged: tapping a move still confirms the position already there.
+        await tap('Moved to sector/area');
+        assert.strictEqual((await state()).confirmed, before.confirmed + 1);
+        await G._ctx.close();
+    });
+    await test('E05: a place still being typed when the app is reloaded is kept; a half-typed coordinate is not', async () => {
+        const G = await device('E05');
+        await setup(G, 'E05');
+        await triage(G, 'TST', [true]);
+        const reload = async () => { await G.reload(); await G.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true); };
+        const open = () => G.evaluate(() => { editEntry(0); openPatientMore(); openSection('sec-location'); openSection('sec-location-moves'); });
+        await open();
+        await G.fill('#p-landmark', 'West gate');
+        await G.fill('#p-area', 'Platform 8');
+        assert.strictEqual(await G.evaluate(() => document.activeElement.id), 'p-area');
+        await reload();
+        assert.deepStrictEqual(await G.evaluate(() => [incidentLog[0].landmark, incidentLog[0].area]), ['West gate', 'Platform 8']);
+        assert.ok(await G.evaluate(() => auditLog.some(a => a.action === 'LOCATION_UPDATE' && /Platform 8/.test(a.details))));
+        await open();
+        const was = await G.evaluate(() => JSON.stringify(locationForEntry(incidentLog[0])));
+        await G.evaluate(() => document.getElementById('p-loc-lat').focus());
+        await G.fill('#p-loc-lat', '5');
+        await reload();
+        assert.strictEqual(await G.evaluate(() => JSON.stringify(locationForEntry(incidentLog[0]))), was);
+        await G._ctx.close();
+    });
+    await test('E06: the casualty register has the paper tag number in its own column', async () => {
+        const G = await device('E06');
+        await setup(G, 'E06');
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { incidentLog[0].cardNo = 'BLUE-482'; });
+        const [dl] = await Promise.all([G.waitForEvent('download'), G.evaluate(() => downloadCSV('SNAPSHOT'))]);
+        const [head, row] = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\n').map(l => l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '')));
+        assert.strictEqual(row.length, head.length);
+        assert.strictEqual(row[head.indexOf('Triage_Card_No')], 'BLUE-482');
+        assert.strictEqual(row[head.indexOf('Patient_ID')], await G.evaluate(() => incidentLog[0].id));
+        await G._ctx.close();
+    });
+    await test('E08: searching the log for a floor finds the casualty', async () => {
+        const G = await device('E08');
+        await setup(G, 'E08');
+        await triage(G, 'TST', [true]);
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { incidentLog[0].floor = 'Mezzanine'; showLog(); });
+        await G.fill('#log-search', 'mezzanine');
+        assert.strictEqual(await G.locator('#log-body tr.clickable-row').count(), 1);
+        assert.ok((await G.textContent('#log-body')).includes(await G.evaluate(() => incidentLog[0].id)));
+        await G._ctx.close();
+    });
+    await test('E08: searching the commander screen for a floor finds the casualty', async () => {
+        const G = await device('E08 commander');
+        await setup(G, 'E08');
+        const inc = await G.evaluate(async () => (await fetch('/api/incident', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: 'E08H', triager: 'Host', keys: true }) })).json());
+        assert.strictEqual(await G.evaluate(s => cmdJoin(s.code, s.pin), inc), true);
+        await triage(G, 'TST', [true]);
+        await triage(G, 'TST', [true]);
+        await G.evaluate(() => { incidentLog[0].floor = 'Mezzanine'; });
+        await G.evaluate(() => { cmdQueueAll(); return cmdPush(true); });
+        await G.waitForFunction(() => CMD.dirty.size === 0 && CMD.lastSentAt > 0, null, { timeout: 10000 });
+        const W = await device('E08 screen', { viewport: { width: 1366, height: 768 } });
+        await W.goto(url.replace('index.html', 'commander.html'));
+        await W.fill('#in-code', inc.code); await W.fill('#in-pin', inc.commanderPin); await W.fill('#in-by', 'Silver E08');
+        await W.click('[data-act="signIn"]');
+        await W.waitForFunction(() => document.querySelectorAll('#rows tr.pt').length === 2, null, { timeout: 10000 });
+        await W.fill('#tbl-find', 'Mezzanine');
+        assert.strictEqual(await W.locator('#rows tr.pt').count(), 1);
+        assert.match(await W.textContent('#rows'), /Floor Mezzanine/);
+        await G._ctx.close(); await W._ctx.close();
+    });
+    await test('E09: the rough count can still be undone after a reload', async () => {
+        const G = await device('E09');
+        await setup(G, 'E09');
+        const counts = () => G.evaluate(() => ['walking', 'lying', 'dead'].map(k => document.getElementById('tally-' + k).textContent));
+        await G.evaluate(() => { showMethane(); toggleTally(true); tallyAdd('lying'); tallyAdd('walking'); });
+        await G.reload();
+        await G.waitForFunction(() => typeof dbReady !== 'undefined' && dbReady === true);
+        await G.evaluate(() => { showMethane(); toggleTally(true); });
+        assert.deepStrictEqual(await counts(), ['1', '1', '0']);
+        await G.click('button[onclick="tallyUndo()"]');
+        assert.deepStrictEqual(await counts(), ['0', '1', '0'], 'the last tap goes first');
+        await G.click('button[onclick="tallyUndo()"]');
+        assert.deepStrictEqual(await counts(), ['0', '0', '0']);
+        await G.click('button[onclick="tallyUndo()"]');
+        assert.match(await G.textContent('#toast'), /Nothing to undo/);
+        assert.deepStrictEqual(await counts(), ['0', '0', '0']);
+        await G._ctx.close();
     });
     await test('no uncaught page errors', async () => { assert.deepStrictEqual(errors, []); });
     await browser.close();

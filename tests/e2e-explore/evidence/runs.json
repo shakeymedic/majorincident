@@ -1,0 +1,914 @@
+{
+  "chromium": "159.0.8154.112",
+  "runs": [
+    {
+      "journey": "multipart",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "parts": 4
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "multipart",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "parts": 4
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tag",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "matched": false,
+        "rowsForTag": 2
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tag",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "matched": false,
+        "rowsForTag": 2
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tally",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "undo": "Nothing to undo",
+        "walking": "1",
+        "inserted": "Rough count, not yet triaged at 18:56: about 1 (walking 1, lying 0, apparently dead 0)"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tally",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "undo": "Nothing to undo",
+        "walking": "1",
+        "inserted": "Rough count, not yet triaged at 18:56: about 1 (walking 1, lying 0, apparently dead 0)"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {},
+      "events": {
+        "device1 external blocked": 12,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 12,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 12,
+        "device1 POST /api/incident/[incident]/join net::ERR_ABORTED": 1
+      },
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 390,
+      "repeat": 1,
+      "observations": {},
+      "events": {
+        "device1 external blocked": 6,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 6,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 6
+      },
+      "completed": true
+    },
+    {
+      "journey": "manual",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "abandoned": "Triage not finished"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "manual",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "abandoned": "Triage not finished"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "handover",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "tagTransferred": true,
+        "onSceneHeader": "1 / 1",
+        "onSceneRows": 1,
+        "afterReload": "0 / 1",
+        "mapOnScene": "1"
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 12,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 12
+      },
+      "completed": true
+    },
+    {
+      "journey": "handover",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "tagTransferred": true,
+        "onSceneHeader": "1 / 1",
+        "onSceneRows": 1,
+        "afterReload": "0 / 1",
+        "mapOnScene": "1"
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 9,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "file",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "rejected": "⚠ Could not read file",
+        "receipt0": [
+          "2 new ",
+          " 0 updated "
+        ],
+        "receipt1": [
+          "0 new ",
+          " 2 updated "
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "file",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "rejected": "⚠ Could not read file",
+        "receipt0": [
+          "2 new ",
+          " 0 updated "
+        ],
+        "receipt1": [
+          "0 new ",
+          " 2 updated "
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "commander",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "floorShown": true,
+        "noFloorResult": true,
+        "features": 1,
+        "printScreenID": true,
+        "summaryID": true,
+        "summaryFields": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "events": {
+        "device3 external blocked": 9,
+        "device3 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 9,
+        "device3 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "commander",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "floorShown": true,
+        "noFloorResult": true,
+        "features": 1,
+        "printScreenID": true,
+        "summaryID": true,
+        "summaryFields": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "events": {
+        "device3 external blocked": 9,
+        "device3 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 9,
+        "device3 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "demo",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "demoTablePopulated": true
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 20,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 20
+      },
+      "completed": true
+    },
+    {
+      "journey": "demo",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "demoTablePopulated": true
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 15,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 15
+      },
+      "completed": true
+    },
+    {
+      "journey": "reference",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {},
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "reference",
+      "width": 390,
+      "repeat": 1,
+      "observations": {},
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "first",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "classesAfterReload": [
+          "role-nonhcp night-mode",
+          "night-mode role-nonhcp"
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "first",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "classesAfterReload": [
+          "role-nonhcp night-mode",
+          "night-mode role-nonhcp"
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "cases",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "historyOxygen": true,
+        "audit": "Audit trail intact"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "cases",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "historyOxygen": true,
+        "audit": "Audit trail intact"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "location",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "floorMatches": 0,
+        "registerHasTag": false,
+        "printedFields": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "labelHasID": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "location",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "floorMatches": 0,
+        "registerHasTag": false,
+        "printedFields": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "labelHasID": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "offline",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "areaAfterReload": ""
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 20,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 20
+      },
+      "completed": true
+    },
+    {
+      "journey": "offline",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "areaAfterReload": ""
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 18,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 18
+      },
+      "completed": true
+    },
+    {
+      "journey": "move",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "warning": "Latitude/longitude not valid — not saved.",
+        "moveToast": "Moved to sector/area recorded.",
+        "latitude": "52.4000000",
+        "confirmationLogged": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "move",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "warning": "Latitude/longitude not valid — not saved.",
+        "moveToast": "Moved to sector/area recorded.",
+        "latitude": "52.4000000",
+        "confirmationLogged": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "void",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "logTotals": "Field: 0 | CCS: 0 | Evacuated: 0 | Total records: 0 (+1 recorded in error)",
+        "printTotals": "1 record: P1 0, P2 0, P3 1, Not Breathing 0, DEAD 0. Evacuated 1.",
+        "voidPdfEvac": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "void",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "logTotals": "Field: 0 | CCS: 0 | Evacuated: 0 | Total records: 0 (+1 recorded in error)",
+        "printTotals": "1 record: P1 0, P2 0, P3 1, Not Breathing 0, DEAD 0. Evacuated 1.",
+        "voidPdfEvac": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "methane",
+      "width": 1280,
+      "repeat": 1,
+      "observations": {
+        "draft": "Café, £"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "methane",
+      "width": 390,
+      "repeat": 1,
+      "observations": {
+        "draft": "Café, £"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "multipart",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "parts": 4
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "multipart",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "parts": 4
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tag",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "matched": false,
+        "rowsForTag": 2
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tag",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "matched": false,
+        "rowsForTag": 2
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tally",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "undo": "Nothing to undo",
+        "walking": "1",
+        "inserted": "Rough count, not yet triaged at 18:58: about 1 (walking 1, lying 0, apparently dead 0)"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "tally",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "undo": "Nothing to undo",
+        "walking": "1",
+        "inserted": "Rough count, not yet triaged at 18:58: about 1 (walking 1, lying 0, apparently dead 0)"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 390,
+      "repeat": 2,
+      "observations": {},
+      "events": {
+        "device1 external blocked": 6,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 6,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 6
+      },
+      "completed": true
+    },
+    {
+      "journey": "linked",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {},
+      "events": {
+        "device1 external blocked": 12,
+        "device1 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 12,
+        "device1 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 12
+      },
+      "completed": true
+    },
+    {
+      "journey": "manual",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "abandoned": "Triage not finished"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "manual",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "abandoned": "Triage not finished"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "handover",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "tagTransferred": true,
+        "onSceneHeader": "1 / 1",
+        "onSceneRows": 1,
+        "afterReload": "0 / 1",
+        "mapOnScene": "1"
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 12,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 12
+      },
+      "completed": true
+    },
+    {
+      "journey": "handover",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "tagTransferred": true,
+        "onSceneHeader": "1 / 1",
+        "onSceneRows": 1,
+        "afterReload": "0 / 1",
+        "mapOnScene": "1"
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 9,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "file",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "rejected": "⚠ Could not read file",
+        "receipt0": [
+          "2 new ",
+          " 0 updated "
+        ],
+        "receipt1": [
+          "0 new ",
+          " 2 updated "
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "file",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "rejected": "⚠ Could not read file",
+        "receipt0": [
+          "2 new ",
+          " 0 updated "
+        ],
+        "receipt1": [
+          "0 new ",
+          " 2 updated "
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "commander",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "floorShown": true,
+        "noFloorResult": true,
+        "features": 1,
+        "printScreenID": true,
+        "summaryID": true,
+        "summaryFields": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "events": {
+        "device3 external blocked": 9,
+        "device3 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 9,
+        "device3 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "commander",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "floorShown": true,
+        "noFloorResult": true,
+        "features": 1,
+        "printScreenID": true,
+        "summaryID": true,
+        "summaryFields": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "events": {
+        "device3 external blocked": 9,
+        "device3 GET [external] net::ERR_BLOCKED_BY_CLIENT.Inspector": 9,
+        "device3 console: Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector": 9
+      },
+      "completed": true
+    },
+    {
+      "journey": "demo",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "demoTablePopulated": true
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 15,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 15
+      },
+      "completed": true
+    },
+    {
+      "journey": "demo",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "demoTablePopulated": true
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 20,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 20
+      },
+      "completed": true
+    },
+    {
+      "journey": "reference",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {},
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "reference",
+      "width": 390,
+      "repeat": 2,
+      "observations": {},
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "first",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "classesAfterReload": [
+          "role-nonhcp night-mode",
+          "night-mode role-nonhcp"
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "first",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "classesAfterReload": [
+          "role-nonhcp night-mode",
+          "night-mode role-nonhcp"
+        ]
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "cases",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "historyOxygen": true,
+        "audit": "Audit trail intact"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "cases",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "historyOxygen": true,
+        "audit": "Audit trail intact"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "location",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "floorMatches": 0,
+        "registerHasTag": false,
+        "printedFields": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "labelHasID": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "location",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "floorMatches": 0,
+        "registerHasTag": false,
+        "printedFields": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "labelHasID": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "offline",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "areaAfterReload": ""
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 20,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 20
+      },
+      "completed": true
+    },
+    {
+      "journey": "offline",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "areaAfterReload": ""
+      },
+      "events": {
+        "device1 GET [external] net::ERR_FAILED": 18,
+        "device1 console: Failed to load resource: net::ERR_FAILED": 18
+      },
+      "completed": true
+    },
+    {
+      "journey": "move",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "warning": "Latitude/longitude not valid — not saved.",
+        "moveToast": "Moved to sector/area recorded.",
+        "latitude": "52.4000000",
+        "confirmationLogged": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "move",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "warning": "Latitude/longitude not valid — not saved.",
+        "moveToast": "Moved to sector/area recorded.",
+        "latitude": "52.4000000",
+        "confirmationLogged": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "void",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "logTotals": "Field: 0 | CCS: 0 | Evacuated: 0 | Total records: 0 (+1 recorded in error)",
+        "printTotals": "1 record: P1 0, P2 0, P3 1, Not Breathing 0, DEAD 0. Evacuated 1.",
+        "voidPdfEvac": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "void",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "logTotals": "Field: 0 | CCS: 0 | Evacuated: 0 | Total records: 0 (+1 recorded in error)",
+        "printTotals": "1 record: P1 0, P2 0, P3 1, Not Breathing 0, DEAD 0. Evacuated 1.",
+        "voidPdfEvac": true
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "methane",
+      "width": 390,
+      "repeat": 2,
+      "observations": {
+        "draft": "Café, £"
+      },
+      "events": {},
+      "completed": true
+    },
+    {
+      "journey": "methane",
+      "width": 1280,
+      "repeat": 2,
+      "observations": {
+        "draft": "Café, £"
+      },
+      "events": {},
+      "completed": true
+    }
+  ]
+}
