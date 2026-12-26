@@ -421,7 +421,7 @@ function liveRecords() { return ((data && data.records) || []).filter(r => !MITT
 function foundRecords() {
     const q = tableFind.trim().toLowerCase();
     if (!q) return null;
-    return ((data && data.records) || []).filter(r => [r.id, r.cardNo, r.sector, r.landmark, r.area, r.evacDest, r.evacVehicle, r.triager].join(' ').toLowerCase().includes(q));
+    return ((data && data.records) || []).filter(r => [r.id, r.cardNo, r.sector, r.landmark, r.floor ? 'Floor ' + r.floor : '', r.area, r.evacDest, r.evacVehicle, r.triager].join(' ').toLowerCase().includes(q));
 }
 function visibleRecords() {
     if (stageFilter === 'all') return liveRecords().concat(((data && data.records) || []).filter(MITTLib.isVoided));
