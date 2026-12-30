@@ -740,6 +740,7 @@
             n: items.length,
             items,
         };
+        if (ctx.training) wrapper.trn = 1;   // as the other payloads: a real-mode phone refuses practice data (Gemini check 30 Dec 2026)
         const canonical = canonicalJSON(wrapper);
         wrapper.h = fnv1a(canonical);
         return wrapper;
@@ -1444,7 +1445,7 @@
         const threshold = typeof opts.threshold === 'number' ? opts.threshold : 0.65;
         const out = [];
         for (const cand of existingList || []) {
-            if (!cand || cand.id === incoming.id) continue;
+            if (!cand || isVoided(cand) || cand.id === incoming.id) continue;   // recorded in error: not a casualty
             const s = similarityScore(incoming, cand);
             if (s >= threshold) out.push({ candidate: cand, score: s });
         }
