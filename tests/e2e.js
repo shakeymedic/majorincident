@@ -1260,6 +1260,31 @@ async function test(name, fn) {
         assert.strictEqual(await CC.evaluate(() => document.querySelectorAll('.phone').length), 2);
         assert.strictEqual(await CC.evaluate(() => cluster.getLayers().length), 2);
     });
+    await test('Gemini check 30 Dec 2026: a casualty changed while a report is on its way is sent again; the call-for-help words match the toast offline', async () => {
+        await CB.waitForFunction(() => !CMD.inflight && CMD.dirty.size === 0, null, { timeout: 10000 });
+        const slow = async (route) => { await new Promise(r => setTimeout(r, 1500)); route.continue(); };
+        await CB.route(/\/api\/incident\/[^/]+\/records/, slow);
+        await CB.evaluate(() => { const e = currentEntry(); e.notes = 'first'; touch(e, ['notes']); saveState(); cmdPush(true); });
+        await CB.waitForFunction(() => CMD.inflight, null, { timeout: 5000 });
+        // Changed again while the first report is still on its way
+        const [uid, at] = await CB.evaluate(() => { const e = currentEntry(); const t = Date.now(); e.lastReassessed = t; e.reassessOutcome = 'unchanged'; touch(e, ['lastReassessed']); saveState(); return [e.uid, t]; });
+        await CB.waitForFunction(() => !CMD.inflight && CMD.lastSentAt > 0, null, { timeout: 10000 });
+        await CB.unroute(/\/api\/incident\/[^/]+\/records/, slow);
+        await CB.waitForFunction(() => !CMD.inflight && CMD.dirty.size === 0, null, { timeout: 15000 });
+        await CC.evaluate(() => { knownSeq = ''; etag = ''; refreshNow(); });
+        await CC.waitForFunction(([u, t]) => (data.records || []).some(x => x.uid === u && x.lastReassessed === t), [uid, at], { timeout: 8000 });
+        // Offline: the spoken words say NOT sent, as the toast does (nothing reaches the server: the report stops at once offline)
+        const said = await CB.evaluate(() => {
+            const real = window.announce; const words = [];
+            window.announce = (t, a) => { if (a) words.push(t); };
+            Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+            try { cmdRaiseDuress('test'); } finally { delete navigator.onLine; window.announce = real; }
+            CMD.cfg.duress = null; CMD.lastError = ''; cmdSaveCfg(); duressRender();
+            return words;
+        });
+        assert.match(said[0], /NOT sent/);
+        assert.ok(!said.some(w => /sent to the commander/.test(w)), said.join(' / '));
+    });
     await test('v0.18.0: position sharing is off until the phone says yes; the question is asked once when linking; on = a triager marker on the commander map, off = removed', async () => {
         // Nothing shared so far: no triager markers, no 📍 on the phones list
         await CC.evaluate(() => refreshNow());

@@ -360,6 +360,13 @@ group('bulk handover', () => {
         const w = lib.buildBulkPayload(big, {}, ctx);
         assert.strictEqual(lib.bulkPayloadFits(w), false);
     });
+    test('Gemini check 30 Dec 2026: a practice bulk payload carries the training flag', () => {
+        const w = lib.buildBulkPayload(entries, { ttlMs: 60000 }, Object.assign({ training: true }, ctx));
+        assert.strictEqual(w.trn, 1);
+        const r = lib.validateBulkWrapper(w, { now: ctx.now });
+        assert.strictEqual(r.ok, true); assert.strictEqual(r.meta.training, true); assert.strictEqual(r.meta.integrityOk, true);
+        assert.strictEqual(lib.buildBulkPayload(entries, { ttlMs: 60000 }, ctx).trn, undefined);
+    });
 });
 
 
@@ -493,6 +500,11 @@ group('duplicate matching', () => {
         assert.strictEqual(cands.length, 1);
         assert.strictEqual(cands[0].candidate.id, 'OLD');
         assert.ok(cands[0].score >= 0.65);
+    });
+    test('Gemini check 30 Dec 2026: a record marked recorded in error is not offered as a duplicate', () => {
+        const incoming = { id: 'NEW', demos: '40F', sector: 'Decon', category: 'P2', timestamp: 5000 };
+        const existing = [{ id: 'OLD', demos: '40F', sector: 'Decon', category: 'P2', timestamp: 5000, voidedAt: 6000, voidedBy: 'A' }];
+        assert.strictEqual(lib.findDuplicateCandidates(incoming, existing).length, 0);
     });
 });
 

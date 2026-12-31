@@ -79,6 +79,9 @@ function signIn() {
 function signOut(byHand) {
     if (demo) { demo = null; firstFit = true; try { history.replaceState(null, '', location.pathname); } catch (e) {} $('training-banner').textContent = 'TRAINING INCIDENT — practice data, not real patients'; }
     cfg = null; data = null; etag = ''; knownSeq = ''; syncVer = ''; syncCursor = 0;
+    firstFit = true;   // the next incident is framed afresh, not left at this one's map view
+    // Signing out by hand on a shared command laptop: the next person must type the PIN, so it is not left in the box.
+    if (byHand) { const el = $('in-pin'); if (el) el.value = ''; }
     try { sessionStorage.removeItem('mit_commander'); if (byHand) sessionStorage.setItem('mit_commander_out', '1'); } catch (e) {}
     if (document.body.classList.contains('wall')) setWall(false);   // the wall display hides the sign-in card
     $('btn-people').style.display = 'none'; closePeople(); peopleAuto = false;
@@ -183,6 +186,8 @@ async function addPeople() {
         if (v === null || v === false) return;
         const pin = typeof v === 'string' ? v.replace(/\D/g, '').slice(0, 6) : '';
         if (pin.length !== 6) { tell('The PIN to join is 6 digits.'); return; }
+        // The server accepts the commander PIN here too, so it would be shown on the wall as the join PIN.
+        if (data && data.hasCommanderPin && cfg.pin && pin === cfg.pin) { tell('That is the commander PIN. Phones join with a different PIN: check it on the phone that started the incident, under Add people.'); return; }
         // Checked with the server before it is shown as a QR: a wrong PIN on the wall would let nobody in.
         // (A tag lookup with no tag: the server checks the PIN first, then answers 400 for the empty tag.)
         try {
@@ -448,6 +453,7 @@ function render(opts) {
         `<div class="count" style="background:#4C6272"><div class="n">${all.filter(r => r.evacuated).length}</div><div class="l">Evacuated</div><div class="s">${Object.keys(MITTLib.stageCounts(all).hospitals).length} destination${Object.keys(MITTLib.stageCounts(all).hospitals).length === 1 ? '' : 's'}</div><div class="t">of ${all.length} casualt${all.length === 1 ? 'y' : 'ies'} recorded</div></div>` +
         `<div class="count total"><div class="n">${all.length}</div><div class="l">All casualties</div><div class="s">${onScene.length} on scene</div></div>`;
     $('view-note').classList.toggle('hidden', !data.viewOnly);
+    if (data.viewOnly && !demo) $('btn-people').style.display = 'none';   // a view-only screen cannot add people
     const sc = MITTLib.stageCounts(all);
     const hosp = Object.keys(sc.hospitals).sort((a, b) => sc.hospitals[b] - sc.hospitals[a]);
     const fieldSectors = {};
@@ -465,7 +471,7 @@ function render(opts) {
     const devs = data.devices || [];
     if (data.sync === 2) devs.forEach(d => { d.stale = (now + serverOffset) - (d.lastSeen || 0) > 5 * 60 * 1000; });
     renderFull();
-    const phonesHtml = devs.map(d => `<div class="phone${d.stale ? ' stale' : ''}${sos(d) ? ' sos' : ''}"><span class="dot"></span><b>${esc(phoneName(d))} <span class="muted">${esc(d.deviceId)}</span>${batteryTag(d)}${sos(d) ? ' <span class="cat-chip sos-chip" title="Called for help">🆘 HELP</span>' : ''}${d.oldApp ? ' <span class="cat-chip" style="background:#c9a700;color:#000;font-size:0.72rem;padding:1px 6px" title="This phone is on an old version of the app">Old app version</span>' : ''}</b><span class="ph-meta">${d.oldApp ? '<b>Old app version: ask them to close and reopen the app to update, then join again.</b> ' : ''}${d.role === 'creator' ? 'Started sharing • ' : ''}${d.toolMode ? `<span class="tool-chip ${d.toolMode === 'MITT' ? 'mitt' : 'tst'}">${d.toolMode}</span> ` : ''}${d.commander ? 'Incident commander • ' : d.userRole === 'HCP' ? 'Clinician • ' : d.userRole === 'NON_HCP' ? 'Non-clinical • ' : ''}${jobText(d)}${d.records || 0} record${d.records === 1 ? '' : 's'} • last report ${age(d.lastSeen)}${d.stale ? ' • <b>not heard from</b>' : ''}${d.position ? ` • 📍 ${posStale(d.position, now) ? '<b>' : ''}position ${age(d.position.timestamp)}${posStale(d.position, now) ? '</b>' : ''}` : ''}</span>${jobMenu(d)}</div>`).join('') || '<p class="muted">No phones yet. Tap <b>Add people</b> to show the join code.</p>';
+    const phonesHtml = devs.map(d => `<div class="phone${d.stale ? ' stale' : ''}${sos(d) ? ' sos' : ''}"><span class="dot"></span><b>${esc(phoneName(d))} <span class="muted">${esc(d.deviceId)}</span>${batteryTag(d)}${sos(d) ? ' <span class="cat-chip sos-chip" title="Called for help">🆘 HELP</span>' : ''}${d.oldApp ? ' <span class="cat-chip" style="background:#c9a700;color:#000;font-size:0.72rem;padding:1px 6px" title="This phone is on an old version of the app">Old app version</span>' : ''}</b><span class="ph-meta">${d.oldApp ? '<b>Old app version: ask them to close and reopen the app to update, then join again.</b> ' : ''}${d.role === 'creator' ? 'Started sharing • ' : ''}${d.toolMode ? `<span class="tool-chip ${d.toolMode === 'MITT' ? 'mitt' : 'tst'}">${esc(d.toolMode)}</span> ` : ''}${d.commander ? 'Incident commander • ' : d.userRole === 'HCP' ? 'Clinician • ' : d.userRole === 'NON_HCP' ? 'Non-clinical • ' : ''}${jobText(d)}${d.records || 0} record${d.records === 1 ? '' : 's'} • last report ${age(d.lastSeen)}${d.stale ? ' • <b>not heard from</b>' : ''}${d.position ? ` • 📍 ${posStale(d.position, now) ? '<b>' : ''}position ${age(d.position.timestamp)}${posStale(d.position, now) ? '</b>' : ''}` : ''}</span>${jobMenu(d)}</div>`).join('') || '<p class="muted">No phones yet. Tap <b>Add people</b> to show the join code.</p>';
     // Redrawn only when something changed, and never while a job menu is open (it would close under the finger).
     const ph = $('phones');
     if (ph._html !== phonesHtml && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('ph-job'))) { ph._html = phonesHtml; ph.innerHTML = phonesHtml; }
@@ -549,7 +555,8 @@ function render(opts) {
     setText('list-note', `${found ? `${vis.length} of ${all.length} match, all stages` : `${vis.length} in this view`}${vis.length > shownRows.length ? `, first ${shownRows.length} shown` : ''}, priority first • tap a row for full details • highlighted = updated in the last 90 s`);
     if (openUid) renderPatient(byUid(openUid));
     renderLegend();
-    if (!sameData || !map) renderMap(vis.filter(r => !MITTLib.isVoided(r)));
+    // The map follows the stage tabs, never the table's find box (a search must not wipe pins off the map).
+    if (!sameData || !map) renderMap(visibleRecords().filter(r => !MITTLib.isVoided(r)));
     else renderTeams(devs, now);   // nothing changed: only the triagers' "x min ago" labels move on
     detectAlerts(all, devs, now);
     renderMethane();
@@ -799,6 +806,8 @@ function detectAlerts(records, devices, now) {
         if (!seen) return;
         if (!prev) {
             if (!r.evacuated && (r.category === 'P1' || r.category === 'P1_HOLD' || r.category === 'NOT_BREATHING')) fresh.push({ red: true, uid: r.uid, msg: `New ${MITTLib.categoryShort(r.category)}: ${esc(shortId(r.id))}`, sub: `${esc(place(r) || 'no place recorded')}${r.triager ? ' • ' + esc(r.triager) : ''}` });
+            // A casualty first seen here with a tourniquet already on for over an hour (recorded offline) still warns.
+            if (cur.tq) fresh.push({ red: false, uid: r.uid, msg: `${esc(shortId(r.id))}: tourniquet on for over an hour`, sub: `since ${esc((r.interventions.Tourniquet || {}).time || '?')} • ${esc(place(r) || '')}` });
             return;
         }
         if (prev.category !== r.category && MITTLib.categoryWorsened(prev.category, r.category) && !r.evacuated) fresh.push({ red: true, uid: r.uid, msg: `${esc(shortId(r.id))} got worse: ${MITTLib.categoryShort(prev.category)} → ${MITTLib.categoryShort(r.category)}`, sub: esc(place(r) || '') });
@@ -962,7 +971,7 @@ function loadCaps() { try { return JSON.parse(localStorage.getItem(capKey()) || 
 function setCap(h, v) { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} const c = loadCaps(); const n = parseInt(v, 10); if (isFinite(n) && n >= 0) c[h] = n; else delete c[h]; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals(liveRecords()); }
 // Capacity boxes carry the hospital name in data-h (escaped); one listener on the board, so no script is ever built from a phone-supplied name.
 document.addEventListener('DOMContentLoaded', () => { $('hosp').addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('input[data-h]')) setCap(t.getAttribute('data-h'), t.value); }); });
-function addHospitalRow() { const sel = $('hosp-add'); const h = sel && sel.value; if (!h) return; const c = loadCaps(); if (c[h] === undefined) c[h] = 0; try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals(liveRecords()); }
+function addHospitalRow() { const sel = $('hosp-add'); const h = sel && sel.value; if (!h) return; const c = loadCaps(); if (!(h in c)) c[h] = null; /* no capacity agreed yet: blank, not 0 */ try { localStorage.setItem(capKey(), JSON.stringify(c)); } catch (e) {} renderHospitals(liveRecords()); }
 function renderHospitals(all) {
     // Polls redraw the board every 30 s; do not wipe a capacity someone is still typing.
     const ae = document.activeElement;
@@ -977,12 +986,13 @@ function renderHospitals(all) {
     const rows = names.map(h => {
         const rs = by[h];
         const cap = caps[h];
-        const over = cap !== undefined && cap > 0 && rs.length > cap;
+        const hasCap = typeof cap === 'number' && isFinite(cap) && cap >= 0;
+        const over = hasCap && rs.length > cap;   // a hospital on divert (capacity 0) shows over too
         const vehicles = Array.from(new Set(rs.map(r => r.evacVehicle).filter(Boolean)));
         const last = rs.length ? Math.max.apply(null, rs.map(r => r.evacAt || r.handoverAt || r.updatedAt || 0)) : 0;
         return `<tr class="${over ? 'over' : ''}"><td><b>${esc(h)}</b>${vehicles.length ? `<div class="cap-note">${esc(vehicles.join(', '))}</div>` : ''}${last ? `<div class="cap-note">last ${hm(last)}</div>` : ''}</td>` +
             order.map(c => `<td class="n">${rs.filter(r => r.category === c).length || ''}</td>`).join('') +
-            `<td class="n">${rs.length}</td><td><input type="number" min="0" inputmode="numeric" value="${cap === undefined ? '' : cap}" placeholder="—" data-h="${esc(h)}" title="Capacity agreed with this hospital"> ${over ? '<span class="flag">over</span>' : ''}</td></tr>`;
+            `<td class="n">${rs.length}</td><td><input type="number" min="0" inputmode="numeric" value="${hasCap ? cap : ''}" placeholder="—" data-h="${esc(h)}" title="Capacity agreed with this hospital"> ${over ? '<span class="flag">over</span>' : ''}</td></tr>`;
     }).join('');
     $('hosp').innerHTML = (names.length ? `<table class="hb"><thead><tr><th>Hospital</th>${order.map(c => `<th class="n">${esc(MITTLib.CATEGORY_INFO[c].short)}</th>`).join('')}<th class="n">Sent</th><th>Capacity</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">Nobody evacuated yet. Add a hospital to record its agreed capacity.</p>') +
         (defaults.length ? `<div class="row" style="margin-top:8px"><select id="hosp-add" style="font-size:0.9rem; padding:6px; max-width:60%"><option value="">Add a hospital…</option>${defaults.map(h => `<option>${esc(h)}</option>`).join('')}</select><button type="button" class="btn small sec" data-act="addHospitalRow">Add</button></div>` : '');
@@ -1336,7 +1346,8 @@ function exportCsv() {
     if (!data) return;
     const c = MITTLib.csvCell;
     const head = ['id', 'cardNo', 'category', 'tool', 'triaged', 'sector', 'landmark', 'floor', 'area', 'osGridRef', 'lat', 'lng', 'accuracyM', 'interventions', 'highRisk', 'evacuated', 'evacDest', 'triager', 'reportedBy', 'updated', 'recordedInError'];
-    const lines = [head.join(',')].concat(visibleRecords().map(r => { const l = loc(r) || {}; return [r.id, r.cardNo || '', r.category, r.tool, r.timestamp ? MITTLib.isoWithOffset(r.timestamp) : '', r.sector, r.landmark, r.floor, r.area, l.lat ? MITTLib.toOsGridRef(l.lat, l.lng) || '' : '', l.lat || '', l.lng || '', l.acc || '', Object.keys(r.interventions || {}).map(k => k + ' ' + ((r.interventions[k] || {}).time || '')).join('; '), r.highRisk ? 'yes' : '', r.evacuated ? 'yes' : '', r.evacDest, r.triager, r.reportedBy, r.updatedAt ? MITTLib.isoWithOffset(r.updatedAt) : '', r.voidedAt ? MITTLib.isoWithOffset(r.voidedAt) : ''].map(c).join(','); }));
+    // Every casualty, whatever stage tab or search is showing: the CSV is the record for the debrief.
+    const lines = [head.join(',')].concat(((data && data.records) || []).map(r => { const l = loc(r) || {}; return [r.id, r.cardNo || '', r.category, r.tool, r.timestamp ? MITTLib.isoWithOffset(r.timestamp) : '', r.sector, r.landmark, r.floor, r.area, l.lat ? MITTLib.toOsGridRef(l.lat, l.lng) || '' : '', l.lat || '', l.lng || '', l.acc || '', Object.keys(r.interventions || {}).map(k => k + ' ' + ((r.interventions[k] || {}).time || '')).join('; '), r.highRisk ? 'yes' : '', r.evacuated ? 'yes' : '', r.evacDest, r.triager, r.reportedBy, r.updatedAt ? MITTLib.isoWithOffset(r.updatedAt) : '', r.voidedAt ? MITTLib.isoWithOffset(r.voidedAt) : ''].map(c).join(','); }));
     download(`MITT_commander_${data.code}_${stamp()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
 // ---------- Clicks, changes and keys: one listener each, no inline handlers ----------
@@ -1384,8 +1395,8 @@ document.addEventListener('keydown', e => {
     if (askResolve) { if (e.key === 'Escape') { e.preventDefault(); askAnswer(false); } else if (e.key === 'Enter' && askWantsText) { e.preventDefault(); askAnswer(true); } return; }
     if (e.key === 'Escape' && openUid) { closePatient(); return; }
     if (e.key === 'Enter' && !$('signin').classList.contains('hidden')) signIn();
-    if ((e.key === 'w' || e.key === 'W') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) toggleWall();
-    if ((e.key === 'f' || e.key === 'F') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) toggleFullscreen();
+    if ((e.key === 'w' || e.key === 'W') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) toggleWall();
+    if ((e.key === 'f' || e.key === 'F') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) toggleFullscreen();
     if ((e.key === 's' || e.key === 'S') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) toggleSound();
     if ((e.key === 'p' || e.key === 'P') && $('signin').classList.contains('hidden') && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) printSummary();
 });

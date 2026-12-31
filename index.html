@@ -3890,7 +3890,8 @@
         const newId = String(newIdRaw || '').trim();
         if (!newId || newId === currentPatientId) return;
         if (newId.length > MITTLib.FIELD_INPUT_LIMITS.id) { showBlockingError('ID too long', `Casualty IDs can be up to ${MITTLib.FIELD_INPUT_LIMITS.id} characters.`); return; }
-        const clash = liveRecords().find(e => e.id === newId && (!onResult || e.uid !== currentEntry().uid));
+        const squashId = x => String(x || '').replace(/\s+/g, '').toUpperCase();   // as findByTag (Gemini check 30 Dec 2026)
+        const clash = liveRecords().find(e => squashId(e.id) === squashId(newId) && (!onResult || e.uid !== currentEntry().uid));
         if (clash) { showBlockingError('ID already in use', `${newId} is already used by another casualty (${catShort(clash.category)}, triaged ${fmtTime(clash.createdAt || clash.timestamp)}). Choose a different ID, or open that casualty from the log.`); return; }
         const oldId = currentPatientId;
         currentPatientId = newId;
@@ -4789,6 +4790,7 @@
         entry.triageHistory = (entry.triageHistory || []).concat([{ ts: Date.now(), category: newCat, reason: 'Category changed manually', tool: entry.tool, by: triagerName, kind: 'override' }]);
         (entry.importConflicts || []).filter(c => c.field === 'category' && !c.resolved).forEach(c => { c.resolved = true; c.resolvedBy = triagerName; c.resolvedAt = Date.now(); });
         touch(entry, ['category', 'action', 'reason', 'tod']);
+        changedAfterHandover(entry);   // as a re-triage does (Gemini check 30 Dec 2026)
         if (MITTLib.categoryWorsened(oldCat, newCat)) {
             entry.lastDeteriorationAt = Date.now();
             logAudit('DETERIORATION', entry.id, `Worsened ${catShort(oldCat)} -> ${catShort(newCat)} (manual change)`, Date.now(), { uid: entry.uid });
@@ -6434,7 +6436,7 @@
             const mine = !isHandedOver(r);   // a confirmed hand over takes the timer with it
             const s = mine ? MITTLib.reassessmentStatus(r, now, reassessIntervals) : { state: 'na' };
             if (s.hcp) res.hcp.push(r); else if (s.state === 'overdue') res.overdue.push(r); else if (s.state === 'due-soon') res.dueSoon.push(r);
-            if (mine && r.lastDeteriorationAt && now - r.lastDeteriorationAt < 30 * 60 * 1000) res.deteriorating.push(r);
+            if (mine && r.category !== 'DEAD' && r.lastDeteriorationAt && now - r.lastDeteriorationAt < 30 * 60 * 1000) res.deteriorating.push(r);
             if ((r.importConflicts || []).some(c => !c.resolved)) res.conflicts.push(r);
             if (r.handoverState === 'pending') res.pending.push(r);
             if (r.handoverState === 'accepted-outdated') res.outdated.push(r);
@@ -7544,6 +7546,9 @@
         const candidates = uids.slice(0, CMD_BATCH).map(u => incidentLog[indexByUid(u)]).filter(Boolean).map(e => { const c = MITTLib.clonePatientRecord(e); c.uid = e.uid; return c; });
         const batch = MITTLib.takeReportBatch(candidates, CMD.batchMax || CMD_BATCH, CMD.batchBytes || MITTLib.SHARE_REPORT_MAX_BYTES);
         uids.forEach(u => { if (indexByUid(u) === -1) CMD.dirty.delete(u); });
+        // What each casualty looked like when it was sent: one changed again while the report was on its way stays
+        // queued (Gemini check 30 Dec 2026: the later change was dropped and the commander kept the older copy).
+        const sentSig = new Map(batch.map(x => [x.uid, CMD.seen[x.uid]]));
         CMD.inflight = true;
         try {
             const duressSent = CMD.cfg.duress ? Object.assign({}, CMD.cfg.duress) : null;
@@ -7551,7 +7556,7 @@
             if (r.status === 200) {
                 // The incident is full: refused casualties stay queued as not sent (v0.19.12: they were marked sent and lost).
                 const refused = new Set(Array.isArray(r.body.full) ? r.body.full : []);
-                batch.forEach(x => { if (refused.has(x.uid)) CMD.full.add(x.uid); else { CMD.dirty.delete(x.uid); CMD.full.delete(x.uid); } });
+                batch.forEach(x => { if (refused.has(x.uid)) CMD.full.add(x.uid); else { if (CMD.seen[x.uid] === sentSig.get(x.uid)) CMD.dirty.delete(x.uid); CMD.full.delete(x.uid); } });
                 Array.from(CMD.full).forEach(u => { if (indexByUid(u) === -1) CMD.full.delete(u); });
                 if (refused.size) cmdIncidentFull(refused, r.body.maxRecords || 0);
                 if (r.body.singlePin && !CMD.cfg.single) { CMD.cfg.single = true; cmdSaveCfg(); }
@@ -7957,9 +7962,10 @@
         const pos = currentPosition && currentPosition.lat ? `${MITTLib.formatCoords(currentPosition.lat, currentPosition.lng)} (${MITTLib.formatLocationAge(currentPosition.timestamp)})` : 'no position';
         logAudit('DURESS_RAISED', '-', `Call for help sent to commander ${CMD.cfg.code} (${how || 'held the button'}); position: ${pos}${posShareOn() ? '' : ' (position sharing off; the position is still sent with this call)'}`, Date.now());
         triggerHaptic('alert');
-        announce('Call for help sent to the commander.', true);
-        duressRender();
         const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+        // Spoken words must match the toast (Gemini check 30 Dec 2026: it said "sent" with no signal).
+        announce(offline ? 'Call for help NOT sent: no signal. The phone keeps trying. Use your radio.' : 'Sending your call for help to the commander.', true);
+        duressRender();
         showToast(offline ? '🆘 NOT SENT: no signal. The phone keeps trying; use your radio.' : '🆘 Sending your call for help to the commander…', { alert: true, long: true });
         cmdPush();
     }
