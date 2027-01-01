@@ -1407,7 +1407,14 @@
             <button class="btn btn-secondary" style="width:auto; margin:0; padding:8px 14px;" onclick="undoLastInjury()">↩ Undo</button>
             <button class="btn btn-secondary" style="width:auto; margin:0; padding:8px 14px;" onclick="clearInjuries()">✕ Clear</button>
         </div>
-        <svg id="bodymap" viewBox="0 0 200 400" width="300" height="500" onclick="handleBodyMapClick(event)" style="margin-top:8px;">
+        <div class="join-chips" id="bodymap-views" role="group" aria-label="Front or back of the body" style="width:min(92vw, 320px); margin-top:8px;">
+            <button type="button" class="setup-chip on" id="bodymap-view-front" data-view="Front" aria-pressed="true" onclick="setBodyMapView('Front')">Front</button>
+            <button type="button" class="setup-chip" id="bodymap-view-back" data-view="Back" aria-pressed="false" onclick="setBodyMapView('Back')">Back</button>
+        </div>
+        <svg id="bodymap" viewBox="0 0 200 400" width="300" height="500" onclick="handleBodyMapClick(event)" style="margin-top:8px;" aria-label="Body map">
+            <text id="bodymap-side-a" x="4" y="13" font-size="9.5" font-weight="bold" fill="#333">Patient's RIGHT</text>
+            <text id="bodymap-side-b" x="196" y="13" font-size="9.5" font-weight="bold" fill="#333" text-anchor="end">Patient's LEFT</text>
+            <text id="bodymap-view-name" x="4" y="394" font-size="11" font-weight="bold" fill="#333">FRONT</text>
             <path d="M100,20 C120,20 130,40 130,60 C130,70 120,80 100,80 C80,80 70,70 70,60 C70,40 80,20 100,20 Z" fill="#e0e0e0" stroke="#333" stroke-width="2"/>
             <path d="M70,80 L40,100 L40,200 L60,200 L70,150 L70,250 L90,400 L110,400 L130,250 L130,150 L140,200 L160,200 L160,100 L130,80 Z" fill="#e0e0e0" stroke="#333" stroke-width="2"/>
             <g id="bodymap-marks"></g>
@@ -2086,6 +2093,13 @@
                 </div>
                 <div id="intro-cmd-start">
                     <p class="qr-meta intro-role-note" id="intro-cmd-note">This starts a new incident. You get a code and PIN to give to the people triaging, and a button to open the commander screen.</p>
+                    <!-- The commander says whether they are a clinician: only a clinician gets the clinician-only actions
+                         (Dead, MITT, re-triage out of Not breathing). Before this every commander was given them. -->
+                    <p class="join-label" id="intro-cmd-who-label">Are you medical?</p>
+                    <div class="join-chips" id="intro-cmd-who" role="group" aria-labelledby="intro-cmd-who-label" style="margin-bottom:0.7rem;">
+                        <button type="button" class="setup-chip" data-role="HCP" aria-pressed="false" onclick="cmdPickRole('HCP')">🩺 Medical</button>
+                        <button type="button" class="setup-chip" data-role="NON_HCP" aria-pressed="false" onclick="cmdPickRole('NON_HCP')">🚒 Not medical</button>
+                    </div>
                     <button class="btn btn-primary intro-role" id="btn-role-commander" onclick="startAsCommander()">
                         🎖 Start the incident →
                     </button>
@@ -3568,7 +3582,7 @@
         setText('btn-home-full', full ? 'Show fewer buttons' : 'Show more (map, report the incident)');
     }
     function toggleHomeFull() { ls('mit_home_full', ls('mit_home_full') === 'true' ? null : 'true'); applyHomeFull(); }
-    // The incident commander's phone says so (it uses the clinician role underneath).
+    // The incident commander's phone says so. Underneath it has the role the commander chose (clinician or not).
     function renderRolePill() {
         const roleEl = $('header-role');
         if (!roleEl) return;
@@ -3597,6 +3611,7 @@
         const opt = introKind !== 'cmd';
         $('intro-name-opt').style.display = opt ? '' : 'none';
         $('intro-name-hint').style.display = opt ? '' : 'none';
+        if (introKind === 'cmd') cmdPickRole(userRole || cmdRolePick);   // someone already set up on this phone keeps their role
         if (introKind === 'cmd') { const n = $('intro-triager'); if (n && !n.value.trim()) setTimeout(() => { try { n.focus(); } catch (e) {} }, 60); }
     }
     function introNameEnter() {
@@ -3651,7 +3666,7 @@
         // A different person gets the "How to use this" card again (v0.19.4 retest).
         if (prevUser && prevUser !== triagerName) ls('mit_coach_done', null);
         if (prevUser !== triagerName || prevRole !== role) {
-            logAudit(prevUser && prevUser !== triagerName ? 'USER_CHANGED' : 'USER_SESSION_START', '-', `${triagerName} (${asCommander ? 'incident commander' : role === 'HCP' ? 'clinician' : 'non-clinical'}) on device ${deviceId}${prevUser && prevUser !== triagerName ? `; previous user ${prevUser}` : ''}; sector ${currentSector || '-'}; ID prefix ${idPrefix()}`, Date.now());
+            logAudit(prevUser && prevUser !== triagerName ? 'USER_CHANGED' : 'USER_SESSION_START', '-', `${triagerName} (${asCommander ? (role === 'HCP' ? 'incident commander, clinician' : 'incident commander, non-clinical') : role === 'HCP' ? 'clinician' : 'non-clinical'}) on device ${deviceId}${prevUser && prevUser !== triagerName ? `; previous user ${prevUser}` : ''}; sector ${currentSector || '-'}; ID prefix ${idPrefix()}`, Date.now());
         }
         saveState();
         applyRole(role, true);
@@ -3659,12 +3674,21 @@
         // v0.23.1: unless this phone was opened from a join link, in which case the join is offered now.
     }
     // The incident commander picks that role on the first screen: it creates the incident and opens the screen.
-    async function startAsCommander() {
+    // The commander's own role, chosen on the start screen. It is asked for, never assumed: a commander who is not a
+    // clinician gets the same limits as any other non-clinician on this phone.
+    let cmdRolePick = '';
+    function cmdPickRole(r) {
+        cmdRolePick = r === 'HCP' || r === 'NON_HCP' ? r : '';
+        document.querySelectorAll('#intro-cmd-who .setup-chip').forEach(b => { const on = b.getAttribute('data-role') === cmdRolePick; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    async function startAsCommander(role) {
         const name = $('intro-triager').value.replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '').trim();   // no text-direction controls (v0.22.1)
         if (!name) { askForName(); return; }
-        if (cmdActive()) { setUserRole('HCP', true); cmdShowDetails(); return; }
+        role = role === 'HCP' || role === 'NON_HCP' ? role : cmdRolePick;
+        if (!role) { inAppConfirm({ title: 'Are you medical?', message: 'Choose Medical or Not medical first. Only a clinician can record a casualty as Dead or use MITT on this phone.', okLabel: 'OK', alertOnly: true }); return; }
+        if (cmdActive()) { setUserRole(role, true); cmdShowDetails(); return; }
         if (typeof navigator.onLine === 'boolean' && !navigator.onLine) { showBlockingError('No connection', 'Creating the incident needs a signal once. Try again when you have Wi-Fi or mobile data.'); return; }
-        setUserRole('HCP', true);
+        setUserRole(role, true);
         await cmdStart({ quiet: true, commander: true });
     }
     // ---------- v0.25.0: joining an incident is one screen, and every phone has a job ----------
@@ -4977,14 +5001,28 @@
     }
 
     // ---------- Body map ----------
-    function openBodyMap() { if (!currentEntry()) return; $('body-map-modal').style.display = 'flex'; renderInjuryMarks(); }
+    // The body map has a front and a back view, and says which side is the patient's left and right.
+    let bodyMapView = 'Front';
+    function markView(m) { return m && m.view === 'Back' ? 'Back' : 'Front'; }   // marks from before the views count as front
+    function setBodyMapView(v) { bodyMapView = v === 'Back' ? 'Back' : 'Front'; renderInjuryMarks(); }
+    function openBodyMap() { if (!currentEntry()) return; bodyMapView = 'Front'; $('body-map-modal').style.display = 'flex'; renderInjuryMarks(); }
     function closeBodyMap() { $('body-map-modal').style.display = 'none'; }
     function renderInjuryMarks() {
         const g = $('bodymap-marks');
         clearChildren(g);
         const entry = currentEntry();
+        const back = bodyMapView === 'Back';
+        setText('bodymap-side-a', back ? "Patient's LEFT" : "Patient's RIGHT");
+        setText('bodymap-side-b', back ? "Patient's RIGHT" : "Patient's LEFT");
+        setText('bodymap-view-name', back ? 'BACK' : 'FRONT');
+        const all = (entry && entry.injuries) || [];
+        ['Front', 'Back'].forEach(v => {
+            const b = $('bodymap-view-' + v.toLowerCase()), n = all.filter(m => markView(m) === v).length;
+            b.classList.toggle('on', v === bodyMapView); b.setAttribute('aria-pressed', v === bodyMapView ? 'true' : 'false');
+            b.textContent = n ? `${v} (${n})` : v;
+        });
         if (!entry) return;
-        (entry.injuries || []).forEach(m => {
+        all.filter(m => markView(m) === bodyMapView).forEach(m => {
             const cx = m.x * MITTLib.BODYMAP_VIEWBOX.w, cy = m.y * MITTLib.BODYMAP_VIEWBOX.h;
             const sevColor = m.severity === 'severe' ? '#b00' : m.severity === 'moderate' ? '#d80' : m.severity === 'minor' ? '#080' : '#900';
             const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -5008,11 +5046,11 @@
         const label = $('bodymap-label').value || '';
         const severity = $('bodymap-severity').value || 'unspecified';
         const ts = takeClinicalTimestamp();
-        const mark = MITTLib.buildInjuryMark({ x: p.x, y: p.y, label, severity, ts });
+        const mark = MITTLib.buildInjuryMark({ x: p.x, y: p.y, label, severity, ts, view: bodyMapView });
         entry.injuries = Array.isArray(entry.injuries) ? entry.injuries : [];
         entry.injuries.push(mark);
         touch(entry, ['injuries']);
-        logAudit('BODYMAP_MARK', entry.id, `${mark.side} ${mark.region}${label ? ' ' + label : ''}${severity !== 'unspecified' ? ' (' + severity + ')' : ''}`, ts, { uid: entry.uid });
+        logAudit('BODYMAP_MARK', entry.id, `${mark.view === 'Back' ? 'Back ' : ''}${mark.side} ${mark.region}${label ? ' ' + label : ''}${severity !== 'unspecified' ? ' (' + severity + ')' : ''}`, ts, { uid: entry.uid });
         renderInjuryMarks(); updateSectionSummaries(entry); saveState();
     }
     function undoLastInjury() {
@@ -5020,7 +5058,8 @@
         if (!entry || !Array.isArray(entry.injuries) || !entry.injuries.length) return;
         const removed = entry.injuries.pop();
         touch(entry, ['injuries']);
-        logAudit('BODYMAP_UNDO', entry.id, `Removed ${removed.side} ${removed.region} ${removed.label || ''} (marked ${removed.time})`, Date.now(), { uid: entry.uid });
+        bodyMapView = markView(removed);   // show the view the mark was taken from
+        logAudit('BODYMAP_UNDO', entry.id, `Removed ${removed.view === 'Back' ? 'Back ' : ''}${removed.side} ${removed.region} ${removed.label || ''} (marked ${removed.time})`, Date.now(), { uid: entry.uid });
         renderInjuryMarks(); updateSectionSummaries(entry); saveState();
     }
     async function clearInjuries() {
@@ -8209,7 +8248,7 @@
             if (!triagerName) triagerName = 'Control room';
             $('intro-triager').value = triagerName;
             saveState();
-            startAsCommander();
+            startAsCommander('HCP');
             return;
         }
         applyRole(x.role, true);

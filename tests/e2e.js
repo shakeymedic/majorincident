@@ -1935,6 +1935,14 @@ async function test(name, fn) {
         const CI = await device('Cmd I');
         await CI.click('#btn-path-cmd');
         await CI.fill('#intro-triager', 'Cdr India');
+        // The commander is asked whether they are medical; nothing starts until they choose.
+        await CI.click('#btn-role-commander');
+        await page_visible(CI, '#confirm-modal');
+        assert.match(await CI.textContent('#confirm-modal'), /Medical or Not medical/);
+        assert.strictEqual(await CI.evaluate(() => cmdActive()), false);
+        await CI.click('#confirm-ok');
+        await CI.click('#intro-cmd-who .setup-chip[data-role="HCP"]');
+        assert.strictEqual(await CI.getAttribute('#intro-cmd-who .setup-chip[data-role="HCP"]', 'aria-pressed'), 'true');
         await CI.evaluate(() => startAsCommander());
         await CI.waitForFunction(() => cmdActive(), null, { timeout: 8000 });
         await page_visible(CI, '#cmd-modal');
@@ -2767,10 +2775,28 @@ async function test(name, fn) {
         await page_visible(X, '#exercise-modal');
         await X._ctx.close();
     });
+    await test('a commander who is not medical starts the incident without clinician rights on the phone', async () => {
+        const N = await device('Cmd N');
+        await N.click('#btn-path-cmd');
+        await N.fill('#intro-triager', 'Cdr November');
+        await N.click('#intro-cmd-who .setup-chip[data-role="NON_HCP"]');
+        await N.click('#btn-role-commander');
+        await N.waitForFunction(() => cmdActive(), null, { timeout: 8000 });
+        const d = await N.evaluate(() => ({ commander: CMD.cfg.commander, role: userRole, pill: document.getElementById('header-role').textContent, dead: document.querySelector('#p-cat-override option[value="DEAD"]').disabled, mitt: MITTLib.canChangeCategory(userRole, 'P1', 'DEAD').ok, body: document.body.classList.contains('role-nonhcp') }));
+        assert.strictEqual(d.commander, true);
+        assert.strictEqual(d.role, 'NON_HCP');
+        assert.strictEqual(d.pill, 'Incident commander');
+        assert.strictEqual(d.dead, true, 'Dead is not offered');
+        assert.strictEqual(d.mitt, false);
+        assert.strictEqual(d.body, true);
+        assert.ok(await N.evaluate(() => auditLog.some(a => /incident commander, non-clinical/.test(JSON.stringify(a)))));
+        await N._ctx.close();
+    });
     await test('v0.27.0: the commander screen opens on Add people with the join QR; a phone joins from it; the commander gives it a job, the phone is told, and a later change on the phone stands', async () => {
         const S = await device('Job Cdr');
         await S.click('#btn-path-cmd');
         await S.fill('#intro-triager', 'Silver Jobs');
+        await S.click('#intro-cmd-who .setup-chip[data-role="HCP"]');
         await S.evaluate(() => startAsCommander());
         await S.waitForFunction(() => cmdActive(), null, { timeout: 8000 });
         const inc = await S.evaluate(() => ({ code: CMD.cfg.code, pin: CMD.cfg.pin, cmdPin: CMD.cfg.cmdPin }));
@@ -3666,6 +3692,31 @@ async function test(name, fn) {
         await from.evaluate(() => closeAckSuccess());
         await to.evaluate(() => closeQR());
     }
+    await test('body map: the sides are the patient\'s and are labelled; front and back views keep their own marks', async () => {
+        const B = await device('Body');
+        await setup(B, 'Body');
+        await triage(B, 'TST', [true]);
+        await B.evaluate(() => openBodyMap());
+        await page_visible(B, '#body-map-modal');
+        const labels = () => B.evaluate(() => ['bodymap-side-a', 'bodymap-side-b', 'bodymap-view-name', 'bodymap-view-front', 'bodymap-view-back'].map(i => document.getElementById(i).textContent));
+        assert.deepStrictEqual(await labels(), ["Patient's RIGHT", "Patient's LEFT", 'FRONT', 'Front', 'Back']);
+        // A tap on the left of the screen (x 50 of 200) on the chest, then on the right.
+        const tap = async (fx, fy) => { const r = await B.evaluate(() => { const b = document.getElementById('bodymap').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }); await B.mouse.click(r[0] + r[2] * fx, r[1] + r[3] * fy); };
+        await tap(0.25, 0.35);
+        await tap(0.75, 0.35);
+        assert.deepStrictEqual(await B.evaluate(() => incidentLog[0].injuries.map(m => [m.view, m.side, m.region])), [['Front', 'Right', 'Torso/Arms'], ['Front', 'Left', 'Torso/Arms']]);
+        await B.click('#bodymap-view-back');
+        assert.deepStrictEqual(await labels(), ["Patient's LEFT", "Patient's RIGHT", 'BACK', 'Front (2)', 'Back']);
+        assert.strictEqual(await B.evaluate(() => document.querySelectorAll('#bodymap-marks circle').length), 0, 'front marks are not drawn on the back');
+        await tap(0.25, 0.35);
+        assert.deepStrictEqual(await B.evaluate(() => { const m = incidentLog[0].injuries[2]; return [m.view, m.side]; }), ['Back', 'Left']);
+        assert.strictEqual(await B.evaluate(() => document.querySelectorAll('#bodymap-marks circle').length), 1);
+        assert.match(await B.evaluate(() => MITTLib.injuriesToText(incidentLog[0].injuries)), /\[Right Torso\/Arms @ .*\[Left Torso\/Arms @ .*\[Back Left Torso\/Arms @ /);
+        await B.click('#bodymap-view-front');
+        assert.strictEqual(await B.evaluate(() => document.querySelectorAll('#bodymap-marks circle').length), 2);
+        assert.strictEqual(await B.textContent('#bodymap-view-back'), 'Back (1)');
+        await B._ctx.close();
+    });
     await test('E01: a paper tag already written on a record is not used again for a new casualty without asking', async () => {
         const G = await device('E01');
         await setup(G, 'E01');

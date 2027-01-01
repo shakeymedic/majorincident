@@ -1175,6 +1175,44 @@ function rec(uid, id, category, extra) {
         const back = await c.handle('PUT', `/api/incident/${inc.code}/records`, H(inc.pin), JSON.stringify({ deviceId: 'DEVA', records: [rec('o1', 'O-1', 'P3', { updatedAt: clock - 500 })] }), '1.1.1.1');
         assert.strictEqual(back.body.kept, 1);
     });
+    await test('a phone that never saw another phone\'s re-triage cannot put the old category back by changing a note', async () => {
+        const store = makeStore();
+        const c = createCore({ store, now: () => clock });
+        const inc = await mk(c);
+        await joinAs(c, inc, 'DEVB');
+        const put = (dev, r) => c.handle('PUT', `/api/incident/${inc.code}/records`, H(inc.pin), JSON.stringify({ deviceId: dev, records: [r] }), '1.1.1.1');
+        const get = async () => (await c.handle('GET', `/api/incident/${inc.code}`, S(inc.commanderPin), '', '2.2.2.2')).body.records.find(x => x.uid === 'n1');
+        const t0 = clock, h0 = { ts: t0, category: 'P2', tool: 'TST', by: 'Medic A' };
+        await put('DEVA', rec('n1', 'N-1', 'P2', { timestamp: t0, updatedAt: t0, triageHistory: [h0] }));
+        // The second phone holds the same casualty (handed over) and re-triages them to P1.
+        clock += 60000; const t1 = clock, h1 = { ts: t1, category: 'P1', tool: 'TST', by: 'Medic B', reason: 'Deteriorated' };
+        await put('DEVB', rec('n1', 'N-1', 'P1', { timestamp: t1, updatedAt: t1, triager: 'Medic B', reason: 'Deteriorated', triageHistory: [h0, h1], lastDeteriorationAt: t1 }));
+        // The first phone, still showing P2, adds a note.
+        clock += 60000;
+        const r = await put('DEVA', rec('n1', 'N-1', 'P2', { timestamp: t0, updatedAt: clock, notes: 'Relative present', triageHistory: [h0] }));
+        assert.strictEqual(r.body.accepted, 1);
+        let o = await get();
+        assert.strictEqual(o.category, 'P1', 'the later assessment stays');
+        assert.strictEqual(o.triager, 'Medic B'); assert.strictEqual(o.reason, 'Deteriorated'); assert.strictEqual(o.timestamp, t1);
+        assert.strictEqual(o.notes, 'Relative present', 'the note is still taken');
+        assert.deepStrictEqual(o.triageHistory.map(h => h.category), ['P2', 'P1']);
+        assert.strictEqual(o.lastDeteriorationAt, t1);
+        assert.deepStrictEqual(o.olderCategory, { category: 'P2', device: 'DEVA', at: clock });
+        // A later assessment on the first phone does win, and the other phone's entry stays in the history.
+        clock += 60000; const t3 = clock, h3 = { ts: t3, category: 'P3', tool: 'TST', by: 'Medic A' };
+        await put('DEVA', rec('n1', 'N-1', 'P3', { timestamp: t3, updatedAt: t3, notes: 'Relative present', triageHistory: [h0, h3] }));
+        o = await get();
+        assert.strictEqual(o.category, 'P3');
+        assert.deepStrictEqual(o.triageHistory.map(h => h.category), ['P2', 'P1', 'P3']);
+        assert.strictEqual(o.olderCategory, undefined);
+        // A phone whose clock is an hour slow: its note, sent now, still does not undo the later assessment.
+        const slow = clock - 3600000;
+        const key = (await c.handle('POST', `/api/incident/${inc.code}/join`, H(inc.pin), JSON.stringify({ deviceId: 'DEVC', triager: 'Medic C' }), '4.4.4.4')).body.deviceKey;
+        clock += 60000;
+        await c.handle('PUT', `/api/incident/${inc.code}/records`, Object.assign({ 'x-device-key': key }, H(inc.pin)), JSON.stringify({ deviceId: 'DEVC', clientNow: clock - 3600000, records: [rec('n1', 'N-1', 'P2', { timestamp: t0 - 3600000, updatedAt: clock - 3600000, notes: 'Moved to tent', triageHistory: [{ ts: t0 - 3600000, category: 'P2', tool: 'TST', by: 'Medic A' }] })] }), '4.4.4.4');
+        o = await get();
+        assert.strictEqual(o.category, 'P3'); assert.strictEqual(o.notes, 'Moved to tent'); assert.ok(slow);
+    });
     await test('a phone cannot join under a device code another phone holds (409), nor past the phone limit (409)', async () => {
         const store = makeStore();
         const c = createCore({ store, now: () => clock });

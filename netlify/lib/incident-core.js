@@ -418,6 +418,39 @@ function createCore(opts) {
         return out;
     }
 
+    // When a record's triage category was last assessed: the latest of its triage time, its category edit time and
+    // its triage history. A record the server stored carries this already (assessedAt), on the server's clock.
+    function assessedAt(r) {
+        if (r && num(r.assessedAt)) return num(r.assessedAt);
+        let at = Math.max(num(r && r.timestamp) || 0, num(r && r.fts && r.fts.category) || 0);
+        ((r && r.triageHistory) || []).forEach(h => { if (h && num(h.ts) > at) at = num(h.ts); });
+        return at;
+    }
+    // Two phones can hold the same casualty (after a handover, or a look-up by tag). The copy sent last replaces
+    // the stored one whole, so a phone that never saw another phone's re-triage could put the old category back by
+    // changing something else, such as a note (two-device test, 1 January 2027: P1 went back to P2). The category
+    // and what goes with it now come from whichever copy holds the later assessment, and no triage history is lost.
+    // rec (the copy arriving) is changed in place; cur is what the server holds.
+    const ASSESSMENT_FIELDS = ['category', 'action', 'reason', 'tool', 'triager', 'time', 'timestamp', 'tod'];
+    function keepNewerAssessment(cur, rec, deviceId, t) {
+        const key = (h) => `${h.ts}|${h.category}`;
+        const have = new Set((rec.triageHistory || []).map(key));
+        const missing = (cur.triageHistory || []).filter(h => h && !have.has(key(h)));
+        if (missing.length) rec.triageHistory = (rec.triageHistory || []).concat(missing).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-50);
+        if (num(cur.lastDeteriorationAt) > (num(rec.lastDeteriorationAt) || 0)) rec.lastDeteriorationAt = cur.lastDeteriorationAt;
+        if (!(assessedAt(cur) > rec.assessedAt)) return false;
+        const theirs = rec.category;
+        ASSESSMENT_FIELDS.forEach(f => { rec[f] = cur[f]; });
+        rec.fts = Object.assign({}, rec.fts || {});
+        if (cur.fts && num(cur.fts.category)) rec.fts.category = cur.fts.category; else delete rec.fts.category;
+        if (num(cur.lastReassessed) > (num(rec.lastReassessed) || 0)) { rec.lastReassessed = cur.lastReassessed; rec.reassessOutcome = cur.reassessOutcome || ''; }
+        rec.assessedAt = assessedAt(cur);
+        // Kept so the commander's data shows which phone still holds the older category.
+        if (theirs !== cur.category) rec.olderCategory = { category: theirs, device: deviceId, at: t };
+        else if (cur.olderCategory) rec.olderCategory = cur.olderCategory;
+        return true;
+    }
+
     function cleanRecord(raw) {
         const s = lib.sanitisePatientRecord(raw);
         if (!s || !s.uid || !/^[A-Za-z0-9_-]{1,64}$/.test(s.uid) || !s.id || !s.category) return null;
@@ -618,6 +651,12 @@ function createCore(opts) {
             const cur = current[i];
             if (cur && (cur.updatedAt || 0) > (rec.updatedAt || 0)) { kept++; return; } // an older copy never overwrites a newer one
             if (cur) curOf.set(rec.uid, cur); else fresh.push(rec.uid);
+            // When the triage was last assessed, on the server's clock (the phone's own times are moved by its clock error).
+            // The triage time was moved above; the history and edit times are moved here. With no usable time at
+            // all (a phone before triage history, or a time that cannot be right), the record's own time stands.
+            const own = assessedAt({ fts: rec.fts, triageHistory: rec.triageHistory });
+            rec.assessedAt = Math.min(Math.max(num(rec.timestamp) || 0, own ? own + (fixing ? skew : 0) : 0) || rec.updatedAt || t, t);
+            if (cur) keepNewerAssessment(cur, rec, deviceId, t);
             if (rec.timeDoubt) {
                 ['timestamp', 'createdAt'].forEach(f => { if (f in rec.timeDoubt) rec[f] = cur && num(cur[f]) ? cur[f] : t; });
             }
