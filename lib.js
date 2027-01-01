@@ -665,20 +665,26 @@
     // x/y are normalised 0..1 against the SVG viewBox for resolution-independent
     // re-render. region is derived from y (head/torso/legs); side from x.
     const BODYMAP_VIEWBOX = { w: 200, h: 400 };
-    function classifyBodymapPoint(x, y) {
+    // The side is the PATIENT's side. The drawing is seen from the front unless view is 'Back': from the front the
+    // patient's right is on the left of the screen, from the back it is on the right. (Before this the left half of
+    // the screen was recorded as "Left" and the drawing was not labelled, so the side could be read either way.)
+    function classifyBodymapPoint(x, y, view) {
         const region = y < 80 ? 'Head/Neck' : (y > 200 ? 'Legs' : 'Torso/Arms');
-        const side = x < 100 ? 'Left' : 'Right';
+        const screenLeft = x < 100;
+        const side = (view === 'Back') === screenLeft ? 'Left' : 'Right';
         return { region, side };
     }
     function buildInjuryMark(opts) {
         opts = opts || {};
         const x = +opts.x, y = +opts.y;
-        const cls = classifyBodymapPoint(x, y);
+        const view = opts.view === 'Back' ? 'Back' : 'Front';
+        const cls = classifyBodymapPoint(x, y, view);
         const ts = opts.ts || Date.now();
         const time = opts.time || new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         return {
             region: opts.region || cls.region,
             side: opts.side || cls.side,
+            view,
             x: Math.max(0, Math.min(1, x / BODYMAP_VIEWBOX.w)),
             y: Math.max(0, Math.min(1, y / BODYMAP_VIEWBOX.h)),
             label: opts.label || '',
@@ -691,7 +697,7 @@
         return marks.map(m => {
             const lbl = m.label ? ' ' + m.label : '';
             const sev = m.severity && m.severity !== 'unspecified' ? ` (${m.severity})` : '';
-            return `[${m.side ? m.side + ' ' : ''}${m.region}${lbl}${sev} @ ${m.time}]`;
+            return `[${m.view === 'Back' ? 'Back ' : ''}${m.side ? m.side + ' ' : ''}${m.region}${lbl}${sev} @ ${m.time}]`;
         }).join(' ');
     }
     const INJURIES_MAX = 60; // as for interventions
@@ -703,7 +709,7 @@
             if (!m || typeof m !== 'object') continue;
             const x = typeof m.x === 'number' ? m.x : 0;
             const y = typeof m.y === 'number' ? m.y : 0;
-            out.push({
+            const mark = {
                 region: typeof m.region === 'string' ? m.region.slice(0, 32) : '',
                 side: typeof m.side === 'string' ? m.side.slice(0, 16) : '',
                 x: Math.max(0, Math.min(1, x)),
@@ -712,7 +718,10 @@
                 severity: typeof m.severity === 'string' ? m.severity.slice(0, 16) : 'unspecified',
                 time: typeof m.time === 'string' ? m.time.slice(0, 16) : '',
                 ts: typeof m.ts === 'number' ? m.ts : Date.now(),
-            });
+            };
+            // Front or back view. A mark made before the views were added has neither, and is left that way.
+            if (m.view === 'Back' || m.view === 'Front') mark.view = m.view;
+            out.push(mark);
         }
         return out;
     }

@@ -279,15 +279,23 @@ group('structured injuries', () => {
     test('buildInjuryMark normalises x/y and classifies region/side', () => {
         const m = lib.buildInjuryMark({ x: 30, y: 50, label: 'Burn', severity: 'severe', ts: 1700000000000 });
         assert.strictEqual(m.region, 'Head/Neck');
-        assert.strictEqual(m.side, 'Left');
+        assert.strictEqual(m.side, 'Right', 'front view: the left of the screen is the patient\'s right');
+        assert.strictEqual(m.view, 'Front');
+        assert.strictEqual(lib.buildInjuryMark({ x: 30, y: 50, view: 'Back', ts: 1 }).side, 'Left', 'back view: the left of the screen is the patient\'s left');
         assert.ok(m.x > 0 && m.x < 1);
         assert.ok(m.y > 0 && m.y < 1);
         assert.strictEqual(m.label, 'Burn');
         assert.strictEqual(m.severity, 'severe');
     });
     test('classifyBodymapPoint covers torso/legs/right side', () => {
-        assert.deepStrictEqual(lib.classifyBodymapPoint(150, 300), { region: 'Legs', side: 'Right' });
-        assert.deepStrictEqual(lib.classifyBodymapPoint(110, 150), { region: 'Torso/Arms', side: 'Right' });
+        assert.deepStrictEqual(lib.classifyBodymapPoint(150, 300), { region: 'Legs', side: 'Left' });
+        assert.deepStrictEqual(lib.classifyBodymapPoint(110, 150), { region: 'Torso/Arms', side: 'Left' });
+        assert.deepStrictEqual(lib.classifyBodymapPoint(150, 300, 'Back'), { region: 'Legs', side: 'Right' });
+        assert.deepStrictEqual(lib.classifyBodymapPoint(50, 150, 'Back'), { region: 'Torso/Arms', side: 'Left' });
+        // The view survives cleaning; a mark from before the views keeps none; the text says when a mark is on the back.
+        const clean = lib.sanitiseInjuries([{ region: 'Legs', side: 'Right', view: 'Back', x: 0.8, y: 0.8, time: '12:00', ts: 1 }, { region: 'Legs', side: 'Left', x: 0.2, y: 0.8, time: '12:01', ts: 2 }, { region: 'Legs', side: 'Left', view: 'sideways', x: 0.2, y: 0.8, ts: 3 }]);
+        assert.deepStrictEqual(clean.map(m => m.view), ['Back', undefined, undefined]);
+        assert.strictEqual(lib.injuriesToText(clean.slice(0, 2)), '[Back Right Legs @ 12:00] [Left Legs @ 12:01]');
     });
     test('injuriesToText formats marks for legacy notes', () => {
         const m = lib.buildInjuryMark({ x: 100, y: 150, label: 'Bleed', severity: 'moderate', ts: 1700000000000 });
