@@ -164,7 +164,9 @@ The end-to-end suite covers the two-phone handover, the map and location feature
 
 ## Contributing / change log
 
-### After v0.29.0 (drafted 1 January 2027, not yet released)
+### v0.30.0 build 2027-01-01-ux-wave1 (drafted 1 January 2027, not yet released)
+- **Calmer question screens (UX plan wave 1).** While the triage questions are on screen, the status strip (offline, user, job, incident, location) folds away, so the question sits higher up; the title bar, the training or demo banner and Hold for help stay. The "others due a check" count now waits for the result screen, where it was already shown.
+- **"↩ Leave demo"** replaces "↩ Start page" in the orange demo banner, so it says what it does.
 - **A later triage is never undone by another phone's older copy.** Two phones can hold the same casualty (handover, or a look-up by tag). The server kept whichever whole copy arrived last, so a phone that never saw a re-triage to P1 put P2 back by adding a note (reproduced with two devices). The server now keeps the category, reason, tool and assessor from the copy with the later assessment, keeps every triage history entry, and still takes the rest of the newer copy. The phone holding the older category is recorded on the casualty (`olderCategory`). That phone's own screen still shows its older category until it receives the casualty again.
 - **The commander says whether they are medical.** Starting an incident as commander used to give clinician rights to everyone. The start screen now asks "Are you medical?"; a commander who is not gets the same limits as any non-clinician on the phone (no Dead, no MITT).
 - **Body map: sides and views are labelled.** The drawing now says "Patient's RIGHT" and "Patient's LEFT" and has Front and Back views. Sides are now the patient's own (front view: the left of the screen is the patient's right). Before, the left half of the screen was recorded as "Left" with no label, so marks made before this change keep their old wording.

@@ -2183,7 +2183,7 @@ async function test(name, fn) {
         // "Leave demo" in the orange banner: back to real use on the start screen, with the real name and role
         await E.evaluate(() => document.querySelectorAll('.modal-overlay').forEach(m => { m.style.display = 'none'; }));
         assert.ok(await E.isVisible('#btn-leave-demo'));
-        assert.match(await E.textContent('#btn-leave-demo'), /Start page/);
+        assert.match(await E.textContent('#btn-leave-demo'), /Leave demo/);
         await E.click('#btn-leave-demo');
         await E.waitForFunction(() => typeof TRAINING !== 'undefined' && TRAINING === false && typeof dbReady !== 'undefined' && dbReady === true, null, { timeout: 10000 });
         await E.waitForFunction(() => document.getElementById('intro-screen').classList.contains('active'), null, { timeout: 5000 });
@@ -3054,6 +3054,9 @@ async function test(name, fn) {
         assert.strictEqual(await G.isVisible('#q-due'), false);
         await G.evaluate(() => { handleAnswer(false); handleAnswer(true); incidentLog[0].timestamp -= 20 * 60000; incidentLog[0].lastReassessed = null; initiateTriage('MITT'); });
         assert.match(await G.textContent('#q-due'), /1 other due a check/);
+        // UX wave 1 (1 Jan 2027): the count waits for the result screen, and the status strip folds away during questions
+        assert.strictEqual(await G.isVisible('#q-due'), false);
+        assert.strictEqual(await G.isVisible('.status-bar'), false);
         await G.evaluate(() => { while (document.getElementById('question-screen').dataset.stepId !== 'rr') handleAnswer(MITTLib.mittNext(document.getElementById('question-screen').dataset.stepId, false).type === 'next' ? false : true); });
         const clear = await G.evaluate(() => document.getElementById('q-answer-bar').getBoundingClientRect().top - document.getElementById('q-count-input').getBoundingClientRect().bottom);
         assert.ok(clear >= 0, 'the number box is above the answers: ' + clear);
