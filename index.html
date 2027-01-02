@@ -1276,6 +1276,10 @@
     .due-chip { display: none; border: 2px solid #8A1500; background: #FFE9E5; color: #8A1500; border-radius: 999px; font-weight: 800; font-size: 1rem; padding: 2px 12px; font-family: inherit; }
     .due-chip.on { display: inline-flex; align-items: center; }
     button.due-chip { min-height: 48px; cursor: pointer; }
+    /* During the questions nothing else competes for attention: the status strip folds away (the title bar, the
+       training/demo banner and Hold for help stay) and "others due a check" waits for the result screen. */
+    body[data-screen="question-screen"] .status-bar { display: none; }
+    body[data-screen="question-screen"] #q-due { display: none !important; }
     /* Sizes: what to do is the line people act on, so it is not smaller than the rest. */
     #action-box.rs-action { font-size: 1.125rem; }
     .q-meta .editable-id, .rs-head .editable-id { position: relative; display: inline-block; }
@@ -1493,7 +1497,7 @@
         <h4>Finish and debrief</h4>
         <ul>
             <li>Control room: 🖨 Print summary on the commander screen (or save it as a PDF) and download the CSV for the debrief, then ⚙ Settings → End incident for everyone.</li>
-            <li>Everyone: tap <strong>↩ Start page</strong> in the orange bar to go back to normal use. Practice records stay separate from real ones.</li>
+            <li>Everyone: tap <strong>↩ Leave demo</strong> in the orange bar to go back to normal use. Practice records stay separate from real ones.</li>
         </ul>
         <button type="button" class="btn btn-secondary" onclick="closeExerciseGuide()">Close</button>
     </div>
@@ -2010,7 +2014,7 @@
         </div>
     </header>
 
-    <div class="training-banner" role="status"><span id="training-banner-text">TRAINING MODE — practice only. Nothing here is a real patient.</span> <button type="button" id="btn-demo-guide" class="leave-demo demo-guide-btn" style="display:none;" onclick="showDemoGuide()">📋 Demo guide</button> <button type="button" id="btn-leave-demo" class="leave-demo" style="display:none;" onclick="leaveDemo()">↩ Start page</button></div>
+    <div class="training-banner" role="status"><span id="training-banner-text">TRAINING MODE — practice only. Nothing here is a real patient.</span> <button type="button" id="btn-demo-guide" class="leave-demo demo-guide-btn" style="display:none;" onclick="showDemoGuide()">📋 Demo guide</button> <button type="button" id="btn-leave-demo" class="leave-demo" style="display:none;" onclick="leaveDemo()">↩ Leave demo</button></div>
     <!-- v0.26.0: the five-step demo tour. Always on screen in the demo, above every sheet, so Next is one tap away. -->
     <div id="demo-bar" class="demo-bar" role="region" aria-label="Demo tour" style="display:none;">
         <div class="demo-bar-text"><b id="demo-bar-step"></b><span id="demo-bar-say"></span></div>
@@ -2548,8 +2552,8 @@
 </div>
 <script>
     // ---------- App version / build ----------
-    const APP_VERSION = '0.29.0';
-    const APP_BUILD = '2026-12-23-committee-2';
+    const APP_VERSION = '0.30.0';
+    const APP_BUILD = '2027-01-01-ux-wave1';
     // Training mode: a completely separate database, backup copy and counters, chosen at start-up.
     // Switching mode always reloads the app, so a page can never mix real and practice records.
     const TRAINING = (() => { try { return localStorage.getItem('mit_training') === '1'; } catch (e) { return false; } })();
